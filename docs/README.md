@@ -25,7 +25,7 @@ Plataforma SaaS de videomonitoramento multi-tenant. Permite que revendedores (in
 | [SECURITY_LGPD.md](./SECURITY_LGPD.md) | Autenticação JWT+2FA, autorização por roles, zonas de privacidade e LGPD |
 | [CODE_STYLE.md](./CODE_STYLE.md) | Estrutura de pastas, nomenclatura, padrões obrigatórios e commits |
 | [ENV_CONFIG.md](./ENV_CONFIG.md) | Todas as variáveis de ambiente com exemplos e instruções de setup |
-| [SDD.md](./SDD.md) | Design interno de cada microserviço: padrões, sequências, máquinas de estado, algoritmos |
+| [SDD.md](./SDD.md) | Design interno de cada módulo: padrões, sequências, máquinas de estado, algoritmos |
 
 ---
 
@@ -65,52 +65,41 @@ Plataforma SaaS de videomonitoramento multi-tenant. Permite que revendedores (in
 
 ### Pré-requisitos
 - Docker Desktop instalado e rodando
-- Node.js 20+ (para o frontend)
-- Java 21 + Maven 3.9+ (para o backend)
 - Git
+- Java 21 + Maven 3.9+ só para rodar os testes do backend fora do Docker
 
-### 5 Passos para Ambiente Local
-
-```bash
-# 1. Clonar o repositório
-git clone https://github.com/[DEFINIR]/[DEFINIR-repo].git
-cd [DEFINIR-repo]
-
-# 2. Copiar e configurar variáveis de ambiente
-cp .env.example .env
-# Edite o .env com os valores de desenvolvimento (ver ENV_CONFIG.md)
-
-# 3. Subir os serviços de infraestrutura (PostgreSQL, Redis, MediaMTX, MinIO)
-docker compose up -d
-
-# 4. Iniciar o backend Spring Boot
-cd backend
-mvn spring-boot:run
-# Backend disponível em http://localhost:8080
-# Swagger UI: http://localhost:8080/swagger-ui.html
-
-# 5. Iniciar o frontend Next.js
-cd ../frontend
-npm install
-npm run dev
-# Frontend disponível em http://localhost:3000
-```
-
-### Verificar se está tudo funcionando
+### Subir o ambiente
 
 ```bash
-# Verificar serviços Docker
-docker compose ps
+# Se você já rodou a versão antiga, com 8 serviços, apague o banco local antes
+# (os usuários do banco mudaram; isto DESTRÓI os dados locais):
+docker compose down -v --remove-orphans
 
-# Testar API do backend
-curl http://localhost:8080/actuator/health
-
-# Testar API do MediaMTX
-curl http://localhost:9997/v3/paths/list
-
-# Acessar MinIO (storage local)
-# http://localhost:9001 — user: minioadmin / pass: minioadmin
+docker compose up --build
 ```
+
+O `.env` é opcional em desenvolvimento. Para mudar algum valor, copie `.env.example` para `.env`.
+
+| O quê | Endereço |
+|---|---|
+| Aplicação | http://localhost:3000 |
+| API | http://localhost:8000/api/v1 |
+| Swagger | http://localhost:8080/docs |
+| E-mails de teste | http://localhost:8025 |
+
+### No dia a dia
+
+```bash
+make backend   # reconstrói o backend depois de mudar código Java
+make test      # testes do backend (precisa do Docker rodando)
+make health    # verifica se tudo está de pé
+make events    # eventos internos pendentes ou com falha
+
+# No Windows sem make, o equivalente de "make backend" é:
+docker compose up -d --build backend
+```
+
+O frontend recarrega sozinho quando você salva um arquivo.
 
 ---
 

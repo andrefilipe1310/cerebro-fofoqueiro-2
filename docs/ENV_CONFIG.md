@@ -14,14 +14,15 @@ Documentos relacionados:
 
 | Variável | Exemplo | Obrigatória | Descrição | Serviço |
 |---|---|---|---|---|
-| `DB_HOST` | `localhost` | ✅ | Host do PostgreSQL | Backend |
-| `DB_PORT` | `5432` | ✅ | Porta do PostgreSQL | Backend |
-| `DB_NAME` | `vigilancia_db` | ✅ | Nome do banco de dados | Backend |
-| `DB_USER` | `app_user` | ✅ | Usuário da aplicação (com RLS ativo) | Backend |
-| `DB_PASSWORD` | `senha_forte_aqui` | ✅ | Senha do usuário da aplicação | Backend |
-| `DB_POOL_SIZE` | `20` | ⚠️ | Tamanho do pool de conexões | Backend |
-| `DB_MIGRATIONS_USER` | `migrations_user` | ✅ | Usuário com BYPASSRLS para Flyway/Liquibase | Backend |
-| `DB_MIGRATIONS_PASSWORD` | `outra_senha_forte` | ✅ | Senha do usuário de migrations | Backend |
+| `POSTGRES_HOST` | `localhost` | ⚠️ | Host do PostgreSQL | Backend |
+| `POSTGRES_PORT` | `5432` | ⚠️ | Porta do PostgreSQL | Backend |
+| `POSTGRES_DB` | `platform` | ⚠️ | Nome do banco de dados | Backend |
+| `POSTGRES_SUPERUSER_PASSWORD` | `senha_forte_aqui` | ✅ | Senha do superusuário, usada só ao criar o banco | PostgreSQL |
+| `APP_DB_USER` | `fofoqueiro_app` | ✅ | Usuário do backend, dono de todos os schemas | Backend |
+| `APP_DB_PASSWORD` | `senha_forte_aqui` | ✅ | Senha do usuário do backend | Backend |
+| `DB_POOL_SIZE` | `15` | ⚠️ | Tamanho do pool de conexões | Backend |
+
+A senha criada em `infra/postgres/init/01_schemas_and_roles.sql` precisa ser igual a `APP_DB_PASSWORD`.
 
 ---
 
@@ -62,22 +63,12 @@ openssl rand -base64 32
 
 | Variável | Exemplo | Obrigatória | Descrição | Serviço |
 |---|---|---|---|---|
-| `R2_ACCOUNT_ID` | `abc123def456` | ✅ | Account ID da Cloudflare | Backend |
-| `R2_ACCESS_KEY` | `AKIAIOSFODNN7EXAMPLE` | ✅ | Access Key ID (S3-compatible) | Backend |
-| `R2_SECRET_KEY` | `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY` | ✅ | Secret Access Key | Backend |
+| `R2_ACCESS_KEY_ID` | `AKIAIOSFODNN7EXAMPLE` | ✅ | Access Key ID (S3-compatible) | Backend |
+| `R2_SECRET_ACCESS_KEY` | `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY` | ✅ | Secret Access Key | Backend |
 | `R2_BUCKET_NAME` | `vigilancia-recordings` | ✅ | Nome do bucket R2 | Backend |
-| `R2_PUBLIC_URL` | `https://pub-abc.r2.dev` | ✅ | URL pública para acesso a thumbnails | Backend |
 | `R2_ENDPOINT` | `https://abc123.r2.cloudflarestorage.com` | ✅ | Endpoint S3-compatible do R2 | Backend |
 
-**Configuração de desenvolvimento (MinIO local):**
-```bash
-R2_ACCOUNT_ID=local
-R2_ACCESS_KEY=minioadmin
-R2_SECRET_KEY=minioadmin
-R2_BUCKET_NAME=vigilancia-dev
-R2_PUBLIC_URL=http://localhost:9000/vigilancia-dev
-R2_ENDPOINT=http://localhost:9000
-```
+Em desenvolvimento, `docker compose --profile storage up` liga um storage local (SeaweedFS). Os valores padrão já apontam para ele.
 
 ---
 
@@ -86,7 +77,7 @@ R2_ENDPOINT=http://localhost:9000
 | Variável | Exemplo | Obrigatória | Descrição | Serviço |
 |---|---|---|---|---|
 | `MEDIAMTX_API_URL` | `http://mediamtx:9997` | ✅ | URL da API REST de administração do MediaMTX | Backend |
-| `MEDIAMTX_AUTH_TOKEN` | `token_secreto_aqui` | ✅ | Token para autenticar chamadas à API do MediaMTX | Backend |
+| `MEDIAMTX_HLS_URL` | `http://localhost:8888` | ✅ | URL pública do HLS | Backend |
 | `MEDIAMTX_PUBLIC_URL` | `https://media.dominio.com` | ✅ | URL pública do MediaMTX (usada para gerar URLs de stream) | Backend + Frontend |
 | `MEDIAMTX_RTMP_PORT` | `1935` | ⚠️ | Porta RTMP (se cameras publicarem via RTMP) | MediaMTX |
 | `MEDIAMTX_RTSP_PORT` | `8554` | ✅ | Porta RTSP | MediaMTX |
@@ -101,10 +92,9 @@ R2_ENDPOINT=http://localhost:9000
 |---|---|---|---|---|
 | `APP_URL` | `https://app.dominio.com` | ✅ | URL pública da aplicação frontend | Backend + Frontend |
 | `APP_ENV` | `development` | ✅ | Ambiente: `development`, `staging`, `production` | Todos |
-| `APP_PORT` | `8080` | ⚠️ | Porta do backend Spring Boot | Backend |
+| `SERVER_PORT` | `8080` | ⚠️ | Porta do backend Spring Boot | Backend |
 | `CORS_ALLOWED_ORIGINS` | `https://app.dominio.com,https://monitor.cliente.com` | ✅ | Origins permitidas para CORS | Backend |
 | `LOG_LEVEL` | `INFO` | ⚠️ | Nível de log: `DEBUG`, `INFO`, `WARN`, `ERROR` | Backend |
-| `INTERNAL_API_SECRET` | `segredo_para_mediamtx_webhook` | ✅ | Secret para autenticar webhook do MediaMTX no backend | Backend |
 
 ---
 
@@ -134,72 +124,12 @@ R2_ENDPOINT=http://localhost:9000
 
 ---
 
-## 9. Arquivo .env.example Completo {#env-example}
+## 9. Arquivo .env.example {#env-example}
+
+A lista completa e atual fica em [`.env.example`](../.env.example), na raiz.
 
 ```bash
-# .env.example — copie para .env e preencha os valores reais
-# NUNCA commitar o .env com valores reais no repositório
-
-# ─── Banco de Dados (PostgreSQL) ───────────────────────────────────────
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=vigilancia_db
-DB_USER=app_user
-DB_PASSWORD=CHANGE_ME
-DB_POOL_SIZE=20
-DB_MIGRATIONS_USER=migrations_user
-DB_MIGRATIONS_PASSWORD=CHANGE_ME
-
-# ─── Redis ──────────────────────────────────────────────────────────────
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=CHANGE_ME
-REDIS_DB=0
-REDIS_TTL_REFRESH_TOKEN_SECONDS=604800
-
-# ─── JWT e Segurança ────────────────────────────────────────────────────
-JWT_SECRET=CHANGE_ME_256_BIT_BASE64_STRING
-JWT_EXPIRATION_MS=900000
-JWT_REFRESH_EXPIRATION_MS=604800000
-ENCRYPTION_KEY=CHANGE_ME_256_BIT_BASE64_STRING_DIFFERENT_FROM_JWT
-TOTP_ISSUER=DEFINIR_NOME_DO_PRODUTO
-
-# ─── Cloudflare R2 ──────────────────────────────────────────────────────
-R2_ACCOUNT_ID=CHANGE_ME
-R2_ACCESS_KEY=CHANGE_ME
-R2_SECRET_KEY=CHANGE_ME
-R2_BUCKET_NAME=vigilancia-recordings
-R2_PUBLIC_URL=https://pub-CHANGE_ME.r2.dev
-R2_ENDPOINT=https://CHANGE_ME.r2.cloudflarestorage.com
-
-# ─── MediaMTX ───────────────────────────────────────────────────────────
-MEDIAMTX_API_URL=http://localhost:9997
-MEDIAMTX_AUTH_TOKEN=CHANGE_ME
-MEDIAMTX_PUBLIC_URL=https://media.seudominio.com
-MEDIAMTX_RTSP_PORT=8554
-MEDIAMTX_HLS_PORT=8888
-MEDIAMTX_WEBRTC_PORT=8889
-
-# ─── Aplicação ──────────────────────────────────────────────────────────
-APP_URL=http://localhost:3000
-APP_ENV=development
-APP_PORT=8080
-CORS_ALLOWED_ORIGINS=http://localhost:3000
-LOG_LEVEL=DEBUG
-INTERNAL_API_SECRET=CHANGE_ME
-
-# ─── E-mail ─────────────────────────────────────────────────────────────
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=seu@email.com
-SMTP_PASSWORD=CHANGE_ME
-EMAIL_FROM=noreply@seudominio.com
-EMAIL_FROM_NAME=DEFINIR_NOME_DO_PRODUTO
-
-# ─── Frontend (Next.js) ─────────────────────────────────────────────────
-NEXT_PUBLIC_API_URL=http://localhost:8080
-NEXT_PUBLIC_MEDIAMTX_URL=http://localhost:8889
-NEXT_PUBLIC_APP_ENV=development
+cp .env.example .env
 ```
 
 ---
@@ -212,15 +142,15 @@ NEXT_PUBLIC_APP_ENV=development
 2. Copie o Account ID do painel principal
 3. Vá em "Manage R2 API tokens" → "Create API token"
 4. Selecione permissões: `Object Read & Write` para o bucket específico
-5. Copie `Access Key ID` → `R2_ACCESS_KEY` e `Secret Access Key` → `R2_SECRET_KEY`
+5. Copie `Access Key ID` → `R2_ACCESS_KEY_ID` e `Secret Access Key` → `R2_SECRET_ACCESS_KEY`
 6. Endpoint do bucket: `https://{account_id}.r2.cloudflarestorage.com`
 
 ### 10.2 MediaMTX
 
-1. Baixe o binário ou use a imagem Docker: `bluenviron/mediamtx:latest`
+1. Baixe o binário ou use a imagem Docker: `bluenviron/mediamtx:1.23.0`
 2. Configure `mediamtx.yml` (ver [MEDIA_PIPELINE.md](./MEDIA_PIPELINE.md))
 3. A API REST de admin fica em `http://host:9997/v3/`
-4. Defina `MEDIAMTX_AUTH_TOKEN` e configure o webhook de auth apontando para o backend
+4. A API de admin não tem autenticação: não exponha a porta 9997. Configure o webhook de auth apontando para o backend
 
 ### 10.3 SendGrid (E-mail)
 

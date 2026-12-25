@@ -3,35 +3,26 @@
 # @responsibility Comandos de desenvolvimento — setup, build, test e operações do dia a dia
 # @see docs/README.md#quickstart
 
-.PHONY: dev dev-infra dev-services dev-frontend migrate seed test build \
-        logs logs-svc db redis-cli kafka-topics kafka-consume clean help
+.PHONY: dev dev-infra dev-frontend backend seed test build logs logs-svc \
+        db redis-cli events clean health help
 
 # ─── DESENVOLVIMENTO ─────────────────────────────────────────────────────────
 
-dev: ## Sobe toda a stack (infra + todos os serviços + frontend)
+dev: ## Sobe toda a stack (infra + backend + frontend)
 	docker compose up --build
 
-dev-infra: ## Sobe apenas infra (postgres, redis, redpanda, mediamtx, kong, nginx)
-	docker compose up postgres redis redpanda kafka-init mediamtx kong nginx
+dev-infra: ## Sobe apenas infra (postgres, redis, mediamtx, mailhog)
+	docker compose up postgres redis mediamtx mailhog
 
-dev-services: ## Sobe apenas os 8 microserviços Spring Boot (requer dev-infra rodando)
-	docker compose up auth-service tenant-service camera-service chms-service \
-	  recording-service alert-service notification-service audit-service
+backend: ## Reconstrói e reinicia só o backend (use depois de mudar código Java)
+	docker compose up -d --build backend
 
 dev-frontend: ## Sobe apenas o frontend Next.js
 	docker compose up frontend
 
 # ─── BANCO DE DADOS ──────────────────────────────────────────────────────────
 
-migrate: ## Roda migrations Flyway em todos os serviços com banco
-	@echo "=== Migrando todos os serviços ==="
-	@for svc in auth tenant camera chms recording alert audit; do \
-	  echo ">>> $$svc-service..."; \
-	  docker compose run --rm $$svc-service \
-	    java -Dspring.profiles.active=dev -jar app.jar \
-	    --spring.flyway.validate-on-migrate=true 2>&1 | tail -5 || true; \
-	done
-	@echo "Migrations concluídas."
+# As migrations Flyway de todos os módulos rodam quando o backend inicia.
 
 seed: ## Insere dados de desenvolvimento
 	docker compose exec postgres \
@@ -43,64 +34,42 @@ db: ## Abre psql interativo no container postgres
 redis-cli: ## Abre redis-cli interativo
 	docker compose exec redis redis-cli -a $${REDIS_PASSWORD:-changeme_redis}
 
-# ─── KAFKA / REDPANDA ────────────────────────────────────────────────────────
-
-kafka-topics: ## Lista tópicos Kafka/Redpanda
-	docker compose exec redpanda rpk topic list
-
-kafka-consume: ## Consome mensagens de um tópico: make kafka-consume TOPIC=health.events
-	docker compose exec redpanda rpk topic consume $(TOPIC) --offset start
+events: ## Mostra eventos internos pendentes ou com falha
+	docker compose exec postgres psql -U postgres -d platform -c \
+	  "SELECT topic, event_type, attempts, created_at FROM events.outbox_events WHERE sent_at IS NULL ORDER BY created_at LIMIT 50"
 
 # ─── TESTES ──────────────────────────────────────────────────────────────────
 
-test: ## Roda testes de todos os serviços
-	@echo "=== Testando todos os serviços ==="
-	@for svc in auth tenant camera chms recording alert notification audit; do \
-	  echo ">>> $$svc-service..."; \
-	  cd services/$$svc-service && mvn test -B --no-transfer-progress 2>&1 | tail -15; \
-	  cd ../..; \
-	done
-	@if [ -d frontend ]; then \
-	  echo ">>> frontend..."; \
-	  cd frontend && npm test -- --watchAll=false 2>&1 | tail -10; \
-	fi
-
-test-svc: ## Testa um serviço específico: make test-svc SVC=auth
-	cd services/$(SVC)-service && mvn test -B --no-transfer-progress
+test: ## Roda os testes do backend (precisa do Docker rodando)
+	cd backend && mvn test -B --no-transfer-progress
 
 # ─── BUILD ───────────────────────────────────────────────────────────────────
 
-build: ## Build de produção de todos os serviços
+build: ## Build de produção do backend e do frontend
 	docker compose build --no-cache
-
-build-svc: ## Build de um serviço específico: make build-svc SVC=auth
-	docker compose build --no-cache $(SVC)-service
 
 # ─── LOGS ────────────────────────────────────────────────────────────────────
 
 logs: ## Tail de todos os logs
 	docker compose logs -f --tail=50
 
-logs-svc: ## Tail de um serviço específico: make logs-svc SVC=auth-service
+logs-svc: ## Tail de um serviço específico: make logs-svc SVC=backend
 	docker compose logs -f --tail=100 $(SVC)
 
 # ─── LIMPEZA ─────────────────────────────────────────────────────────────────
 
 clean: ## Remove volumes e containers (DESTRÓI dados locais)
-	@echo "ATENÇÃO: Este comando destrói todos os dados locais (PostgreSQL, Redis, Redpanda)."
+	@echo "ATENÇÃO: Este comando destrói todos os dados locais (PostgreSQL, Redis, gravações)."
 	@echo "Pressione Ctrl+C para cancelar ou aguarde 5 segundos..."
 	@sleep 5
-	docker compose down -v --remove-orphans
+	docker compose --profile storage down -v --remove-orphans
 
 # ─── HEALTH CHECK ────────────────────────────────────────────────────────────
 
 health: ## Verifica health de todos os serviços
 	@echo "=== Health Check ==="
-	@for port in 8081 8082 8083 8084 8085 8086 8087 8088; do \
-	  status=$$(curl -s -o /dev/null -w "%{http_code}" http://localhost:$$port/actuator/health 2>/dev/null || echo "DOWN"); \
-	  echo "  Port $$port: $$status"; \
-	done
-	@echo "  Kong: $$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000 2>/dev/null || echo "DOWN")"
+	@echo "  Backend: $$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/actuator/health 2>/dev/null || echo "DOWN")"
+	@echo "  API (nginx): $$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/api/v1/organizations/config?slug=demo 2>/dev/null || echo "DOWN")"
 	@echo "  MediaMTX: $$(curl -s -o /dev/null -w "%{http_code}" http://localhost:9997/v3/paths/list 2>/dev/null || echo "DOWN")"
 	@echo "  Frontend: $$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000 2>/dev/null || echo "DOWN")"
 

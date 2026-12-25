@@ -65,7 +65,7 @@ Documentos relacionados:
 | Camada | Tecnologia | Versão | Motivo da escolha |
 |---|---|---|---|
 | Armazenamento de vídeo | Cloudflare R2 | — | API S3-compatible, egress gratuito, integração com CDN Cloudflare |
-| Storage local (dev) | MinIO | latest | Emula R2/S3 localmente sem custo |
+| Storage local (dev) | SeaweedFS | 4.59 | Emula R2/S3 localmente; a imagem do MinIO saiu do Docker Hub. Liga com `--profile storage` |
 
 ### 1.6 Infraestrutura
 
@@ -185,7 +185,7 @@ npm install lucide-react
 
 ```bash
 # Subir todos os serviços de infra
-docker compose up -d postgres redis mediamtx minio nginx
+docker compose up -d postgres redis mediamtx mailhog
 
 # Verificar status
 docker compose ps

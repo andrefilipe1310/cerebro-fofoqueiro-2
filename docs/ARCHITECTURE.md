@@ -12,7 +12,9 @@ Documentos relacionados:
   - [Implementation Tracker](./IMPLEMENTATION_TRACKER.md)
 -->
 
-# Arquitetura do Sistema — Microserviços {#architecture}
+# Arquitetura do Sistema {#architecture}
+
+> **Atualização 2026-12 ([ADR-014](./ARCHITECTURE.md#adr-014)):** os 8 serviços Java viraram módulos de um backend único em `backend/`, sem Kafka e sem Kong. O que roda hoje está na [seção 10.1](#adr-014). As seções 1 a 9 descrevem o desenho original em microserviços e valem como referência das responsabilidades de cada módulo, não da topologia.
 
 ## 1. Visão Geral {#visao-geral}
 
@@ -575,6 +577,37 @@ Retention Cleanup Job (CronJob Kubernetes, diário às 2h UTC)
 | ADR-011 | Kafka at-least-once + consumidores idempotentes | Exactly-once (mais complexo) | Simplicidade; idempotência por `event_id` é suficiente |
 | ADR-012 | MediaMTX sem transcodificação por padrão | Transcodificar sempre | CPU ~4x menor; câmeras modernas já enviam H.264/H.265 compatível |
 | ADR-013 | Schema por serviço no mesmo PostgreSQL | Database por serviço | Simplicidade operacional no MVP; migração para DB separado é incremental |
+| ADR-014 | Backend único com módulos, sem Kafka e sem Kong | 8 microserviços + Kafka + Kong | Ver [10.1](#adr-014) |
+
+### 10.1 ADR-014: backend único com módulos {#adr-014}
+
+**Status:** aceita em dezembro de 2026. Substitui ADR-001, ADR-002, ADR-010 e ADR-011.
+
+**Contexto.** Em repouso e em modo dev, os 8 serviços Spring usavam 4.930 MiB, e Kong mais Redpanda usavam mais 477 MiB, para um produto ainda sem carga que justifique escalar partes separadas.
+
+**Decisão.**
+
+```
+Browser ── nginx (:8000 e :80) ── backend (:8080) ── PostgreSQL (um schema por módulo)
+   │                                 │  └────────── Redis (sessões e cache)
+   └── MediaMTX (HLS/WebRTC) ◄───────┘ API e webhook de autenticação
+```
+
+- Um processo Spring Boot, com um pacote por módulo: `auth`, `tenant`, `camera`, `chms`, `recording`, `alert`, `notification`, `audit`. O que é comum fica em `shared`.
+- O vídeo continua separado, no MediaMTX.
+- Eventos entre módulos usam a tabela `events.outbox_events`. `DomainEventPublisher` grava na mesma transação do dado, e `OutboxDispatcher` entrega aos `DomainEventHandler` a cada segundo, com até 5 tentativas. A entrega é pelo menos uma vez, então os handlers precisam ser idempotentes.
+- O JWT é validado dentro do backend. O nginx faz limite de requisições por IP e injeta `X-Request-Id`.
+- Um usuário de banco (`fofoqueiro_app`) acessa todos os schemas. Cada módulo mantém seu schema e seu histórico do Flyway.
+
+**Resultado medido.** O backend usa cerca de 370 MiB em repouso, na mesma máquina de teste.
+
+**Custos aceitos.**
+
+- Uma falha grave (falta de memória, por exemplo) derruba todos os módulos juntos.
+- Não dá para escalar um módulo sozinho. Com mais de uma instância, o monitoramento de câmeras e o WebSocket precisam de coordenação que não existe hoje.
+- O banco não impede mais um módulo de escrever no schema de outro, nem protege o `audit` de um backend comprometido.
+
+**Quando rever.** Quando um módulo precisar de escala própria. O primeiro candidato é o `chms`, pelo número de câmeras.
 
 ---
 

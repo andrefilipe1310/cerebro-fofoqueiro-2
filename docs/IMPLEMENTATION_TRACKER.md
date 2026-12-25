@@ -16,6 +16,8 @@ Documentos relacionados:
 
 # Implementation Tracker — Cerebro Fofoqueiro 2 {#tracker}
 
+> **Atualização 2026-12 ([ADR-014](./ARCHITECTURE.md#adr-014)):** caminhos `services/<nome>-service/...` agora ficam em `backend/src/main/java/com/fofoqueiro/<modulo>` e as migrations em `backend/src/main/resources/db/migration/<modulo>`.
+
 > **Regra de ouro:** Um item só está "concluído" quando **ambas** as caixas estiverem marcadas.
 > Claude marca `🤖 impl` ao terminar a implementação. O usuário marca `✅ valid` após testar e aprovar.
 > Só então avançamos para o próximo item.

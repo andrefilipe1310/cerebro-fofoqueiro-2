@@ -13,6 +13,8 @@ Documentos relacionados:
 
 # SDD — Software Design Document {#sdd}
 
+> **Atualização 2026-12 ([ADR-014](./ARCHITECTURE.md#adr-014)):** o sistema agora é um backend único. Onde este documento fala em Kafka, producer ou consumer, leia `DomainEventPublisher`, `OutboxDispatcher` e `DomainEventHandler`, em `backend/src/main/java/com/fofoqueiro/shared/event`. As regras de domínio seguem valendo.
+
 > Este documento detalha o design interno de cada microserviço: padrões de implementação, diagramas de sequência, máquinas de estado, algoritmos e contratos internos entre serviços. É o guia de referência para quem implementa — não para quem define o produto.
 
 ---

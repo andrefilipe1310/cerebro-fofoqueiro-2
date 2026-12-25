@@ -325,7 +325,7 @@ CREATE TABLE IF NOT EXISTS cameras.locations (
 
 ### 2.6 recordings {#recordings}
 
-Metadados de segmentos de gravação. Arquivo binário no Cloudflare R2 (dev: MinIO).
+Metadados de segmentos de gravação. Arquivo binário no Cloudflare R2 (dev: SeaweedFS).
 
 ```sql
 CREATE TABLE IF NOT EXISTS recordings.recordings (
@@ -369,7 +369,7 @@ Log imutável de ações dos usuários. Sem UPDATE/DELETE por design (ADR-010).
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
-| `event_id` | VARCHAR | ID único do evento Kafka (idempotência) |
+| `event_id` | VARCHAR | ID único do evento (idempotência) |
 | `org_id` | UUID | Organização do contexto |
 | `user_id` | UUID | Quem realizou a ação |
 | `action` | VARCHAR | Ex: USER_LOGIN, CAMERA_CREATED, ALERT_ACKNOWLEDGED |
@@ -446,7 +446,7 @@ CREATE POLICY org_isolation ON <schema>.<table>
     WITH CHECK (org_id = current_setting('app.current_org_id', TRUE)::UUID);
 ```
 
-> **Exceção:** `auth.users` e `auth.user_memberships` não têm RLS — o service user (`auth_service_user`) é owner das tabelas Flyway e já tem isolamento garantido pela aplicação.
+> **Exceção:** `auth.users` e `auth.user_memberships` não têm RLS — o usuário do backend (`fofoqueiro_app`) é owner das tabelas e já tem isolamento garantido pela aplicação.
 
 ---
 
@@ -454,10 +454,11 @@ CREATE POLICY org_isolation ON <schema>.<table>
 
 | Schema | Serviço owner | Tabelas |
 |---|---|---|
-| `organizations` | organization-service | `organizations`, `outbox_events` |
-| `auth` | auth-service | `users`, `user_memberships`, `refresh_tokens`, `outbox_events` |
-| `cameras` | camera-service | `cameras`, `locations`, `privacy_zones`, `outbox_events` |
-| `health` | chms-service | `camera_health_state`, `health_events`, `outbox_events` |
-| `recordings` | recording-service | `recordings`, `outbox_events` |
-| `alerts` | alert-service | `alerts`, `outbox_events` |
-| `audit` | audit-service | `audit_logs` |
+| `organizations` | tenant | `organizations` |
+| `auth` | auth | `users`, `user_memberships`, `refresh_tokens` |
+| `cameras` | camera | `cameras`, `locations`, `privacy_zones` |
+| `health` | chms | `camera_health_state`, `health_events` |
+| `recordings` | recording | `recordings` |
+| `alerts` | alert | `alerts` |
+| `audit` | audit | `audit_logs` |
+| `events` | shared | `outbox_events` (eventos entre módulos) |
