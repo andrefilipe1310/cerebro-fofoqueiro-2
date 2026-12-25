@@ -13,10 +13,12 @@ export type LiveState =
   | { status: 'error'; message: string };
 
 const FIRST_FRAME_TIMEOUT = 8_000;
-const FROZEN_AFTER = 12_000;
-const RETRY_DELAYS = [3_000, 6_000, 15_000, 30_000];
+const FROZEN_AFTER = 8_000;
+const RETRY_DELAYS = [3_000, 6_000, 15_000];
 
 class StreamError extends Error {}
+/** A câmera não está transmitindo: trocar de protocolo não adianta. */
+class NoStreamError extends StreamError {}
 
 const NO_VIDEO = 'A câmera não está enviando vídeo.';
 const NO_SERVER = 'O servidor de vídeo não respondeu.';
@@ -70,6 +72,7 @@ async function playWebRtc(video: HTMLVideoElement, url: string, signal: AbortSig
     body: peer.localDescription?.sdp,
     signal,
   });
+  if (response.status === 404) throw new NoStreamError(NO_VIDEO);
   if (!response.ok) throw new StreamError(NO_VIDEO);
   await peer.setRemoteDescription({ type: 'answer', sdp: await response.text() });
   await firstFrame(video, signal, FIRST_FRAME_TIMEOUT);
@@ -105,14 +108,17 @@ async function playHls(video: HTMLVideoElement, url: string, signal: AbortSignal
   await Promise.race([firstFrame(video, signal, FIRST_FRAME_TIMEOUT * 2), failure]);
 }
 
+/** No WebRTC o currentTime continua andando sem imagem nova; só a contagem de quadros mostra que ela parou. */
+const framesShown = (video: HTMLVideoElement) => video.getVideoPlaybackQuality().totalVideoFrames;
+
 /** Resolve quando a imagem para de andar. Aba em segundo plano não conta: o navegador congela o vídeo de propósito. */
 function frozen(video: HTMLVideoElement, cleanups: Cleanup[]): Promise<void> {
   return new Promise((resolve) => {
-    let position = video.currentTime;
+    let frames = framesShown(video);
     let since = Date.now();
     const timer = setInterval(() => {
-      if (video.currentTime !== position || document.hidden) {
-        position = video.currentTime;
+      if (framesShown(video) !== frames || document.hidden) {
+        frames = framesShown(video);
         since = Date.now();
       } else if (Date.now() - since > FROZEN_AFTER) {
         resolve();
@@ -123,12 +129,12 @@ function frozen(video: HTMLVideoElement, cleanups: Cleanup[]): Promise<void> {
 }
 
 /** @param attempt muda quando a pessoa pede para tentar de novo agora */
-export function useLiveStream(videoRef: RefObject<HTMLVideoElement>, cameraId: string, enabled: boolean, attempt = 0): LiveState {
+export function useLiveStream(videoRef: RefObject<HTMLVideoElement>, cameraId: string, attempt = 0): LiveState {
   const [state, setState] = useState<LiveState>({ status: 'connecting' });
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!enabled || !video) return;
+    if (!video) return;
     const abort = new AbortController();
     const { signal } = abort;
     let cleanups: Cleanup[] = [];
@@ -149,7 +155,7 @@ export function useLiveStream(videoRef: RefObject<HTMLVideoElement>, cameraId: s
             if (!webRtcWorks) throw new StreamError();
             await playWebRtc(video, urls.webrtc_url, signal, cleanups);
           } catch (error) {
-            if (signal.aborted) return;
+            if (signal.aborted || error instanceof NoStreamError) throw error;
             stop();
             mode = 'hls';
             await playHls(video, urls.hls_url, signal, cleanups);
@@ -176,7 +182,7 @@ export function useLiveStream(videoRef: RefObject<HTMLVideoElement>, cameraId: s
       abort.abort();
       stop();
     };
-  }, [videoRef, cameraId, enabled, attempt]);
+  }, [videoRef, cameraId, attempt]);
 
   return state;
 }

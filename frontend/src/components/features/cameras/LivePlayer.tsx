@@ -29,15 +29,16 @@ export function LivePlayer({ camera, lastSeenAt, linked, className }: LivePlayer
   const videoRef = useRef<HTMLVideoElement>(null);
   const [attempt, setAttempt] = useState(0);
   const offline = camera.status === 'OFFLINE';
-  const state = useLiveStream(videoRef, camera.id, !offline, attempt);
-  const playing = !offline && state.status === 'playing';
+  // Tenta mesmo com a câmera fora do ar: a situação demora até 30 s para mudar, e a imagem volta antes
+  const state = useLiveStream(videoRef, camera.id, attempt);
+  const playing = state.status === 'playing';
 
   const takePhoto = () => {
     if (!videoRef.current || !saveFrame(videoRef.current, camera.name, new Date())) toast('error', 'Ainda não há imagem para salvar.');
   };
 
   return (
-    <div ref={frameRef} className={cn('group relative aspect-video overflow-hidden rounded-md border bg-black', offline && 'border-danger/60', className)}>
+    <div ref={frameRef} className={cn('group relative aspect-video overflow-hidden rounded-md border bg-black', offline && !playing && 'border-danger/60', className)}>
       <video
         ref={videoRef}
         muted
@@ -73,7 +74,7 @@ export function LivePlayer({ camera, lastSeenAt, linked, className }: LivePlayer
       )}
 
       <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/85 to-transparent px-3 pb-2 pt-6 text-sm text-white">
-        <StatusDot status={offline ? 'OFFLINE' : playing ? 'ONLINE' : 'UNKNOWN'} />
+        <StatusDot status={playing ? 'ONLINE' : offline ? 'OFFLINE' : 'UNKNOWN'} />
         {linked
           ? <Link href={`/cameras/${camera.id}`} className="truncate font-medium underline-offset-4 hover:underline">{camera.name}</Link>
           : <span className="truncate font-medium">{camera.name}</span>}

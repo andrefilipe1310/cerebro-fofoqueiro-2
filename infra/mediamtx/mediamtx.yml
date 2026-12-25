@@ -53,6 +53,8 @@ playbackAddress: :9996
 
 # Gravação contínua em disco. O backend define por câmera se grava e por quanto tempo guarda
 pathDefaults:
+  # O padrão tenta UDP primeiro e perde 3 s a cada reconexão, porque o Docker não entrega o UDP da câmera
+  rtspTransport: tcp
   record: yes
   recordPath: /tmp/recordings/%path/%Y-%m-%d_%H-%M-%S-%f
   recordFormat: fmp4
