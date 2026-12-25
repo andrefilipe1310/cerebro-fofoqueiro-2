@@ -1,106 +1,34 @@
 'use client';
-
-import { useState } from 'react';
+// @path frontend/src/app/(auth)/login/page.tsx
+// @owner frontend
+// @responsibility Entrar com e-mail e senha
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { authApi } from '@/lib/api/auth';
+import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { Button } from '@/components/ui/Button';
+import { PasswordField, TextField } from '@/components/ui/Field';
+import { authApi, continueLogin } from '@/lib/api/auth';
 import { apiErrorMessage } from '@/lib/api/client';
-
-const schema = z.object({
-  email: z.string().email('Email inválido'),
-  password: z.string().min(1, 'Informe a senha'),
-});
-
-type FormData = z.infer<typeof schema>;
 
 export default function LoginPage() {
   const router = useRouter();
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
-    resolver: zodResolver(schema),
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const login = useMutation({
+    mutationFn: () => authApi.login(email.trim(), password),
+    onSuccess: (response) => router.push(continueLogin(response)),
   });
 
-  const onSubmit = async (data: FormData) => {
-    setError('');
-    setLoading(true);
-    try {
-      const { data: authData } = await authApi.login(data.email, data.password);
-
-      if (authData.requires_2fa) {
-        sessionStorage.setItem('temp_token', authData.temp_token ?? '');
-        router.push('/2fa');
-        return;
-      }
-
-      if (authData.requires_org_selection && authData.orgs && authData.orgs.length > 0) {
-        // Múltiplas orgs — guarda dados no sessionStorage e vai para o picker
-        sessionStorage.setItem('pending_orgs', JSON.stringify(authData.orgs));
-        sessionStorage.setItem('pending_temp_token', authData.temp_token ?? '');
-        router.push('/workspace');
-        return;
-      }
-
-      // Org única — auto-selecionada pelo backend, token já é scoped
-      sessionStorage.setItem('access_token', authData.access_token);
-      if (authData.refresh_token) sessionStorage.setItem('refresh_token', authData.refresh_token);
-      document.cookie = `access_token=${authData.access_token}; path=/; SameSite=Lax`;
-
-      router.push('/workspace');
-    } catch (err) {
-      setError(apiErrorMessage(err, 'Credenciais inválidas'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
-    <div className="w-full max-w-md p-8 rounded-xl border border-[#2A2D3E] bg-[#1E2130] shadow-2xl">
-      <div className="mb-8 text-center">
-        <h1 className="text-3xl font-bold tracking-widest uppercase text-[#E8A020]">Fofoqueiro</h1>
-        <p className="text-[#E8A020]/70 text-sm mt-1 italic">Tudo em foco. Nada escapa.</p>
-      </div>
-
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium mb-1">Email</label>
-          <input
-            {...register('email')}
-            type="email"
-            placeholder="usuario@empresa.com"
-            className="w-full px-3 py-2 rounded-md border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-          {errors.email && <p className="text-destructive text-xs mt-1">{errors.email.message}</p>}
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-1">Senha</label>
-          <input
-            {...register('password')}
-            type="password"
-            placeholder="••••••••"
-            className="w-full px-3 py-2 rounded-md border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-          {errors.password && <p className="text-destructive text-xs mt-1">{errors.password.message}</p>}
-        </div>
-
-        {error && (
-          <div className="rounded-md bg-destructive/10 border border-destructive/20 px-3 py-2 text-sm text-destructive">
-            {error}
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full py-2 px-4 rounded-md bg-[#E8A020] text-[#0C0E13] font-semibold text-sm hover:bg-[#E8A020]/90 disabled:opacity-50 transition-colors"
-        >
-          {loading ? 'Entrando...' : 'Entrar'}
-        </button>
+    <>
+      <h1 className="mb-6 font-display text-xl font-semibold">Entrar</h1>
+      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); login.mutate(); }}>
+        <TextField label="E-mail" type="email" name="email" autoComplete="username" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <PasswordField label="Senha" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        {login.isError && <p role="alert" className="text-sm text-danger">{apiErrorMessage(login.error, 'O servidor não respondeu. Confira sua conexão e tente de novo.')}</p>}
+        <Button type="submit" loading={login.isPending || login.isSuccess} className="w-full">Entrar</Button>
       </form>
-    </div>
+      <p className="mt-6 text-sm text-muted-foreground">Esqueceu a senha? Peça a um administrador da sua organização.</p>
+    </>
   );
 }

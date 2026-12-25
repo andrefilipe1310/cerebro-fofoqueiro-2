@@ -1,36 +1,42 @@
 // @path frontend/src/types/index.ts
 // @owner frontend
-// @responsibility Tipos TypeScript globais — baseados nos contratos da API
+// @responsibility Tipos da API, com os nomes que o backend envia
 
-// ─── ORGANIZATION ─────────────────────────────────────────────────────────────
+export interface Page<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+}
+
+// ─── ORGANIZAÇÃO E USUÁRIO ────────────────────────────────────────────────────
 
 export type OrgPlan = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
-export type OrgStatus = 'ACTIVE' | 'SUSPENDED' | 'CANCELLED';
 
 export interface Org {
   id: string;
-  name: string;
   slug: string;
+  name: string;
+  domain: string | null;
   plan: OrgPlan;
   logo_url: string | null;
-  limits: {
-    cameras_max: number;
-    cameras_current: number;
-    users_max: number;
-    retention_days: number;
-  };
+  css_override: string | null;
+  max_cameras: number;
+  max_users: number;
+  retention_days: number;
 }
 
-/** Opção de organização retornada no login quando usuário tem múltiplas orgs */
+/** O que a tela de login de qualquer visitante pode ver. */
+export type Branding = Pick<Org, 'slug' | 'name' | 'logo_url' | 'css_override'>;
+
+/** Organização oferecida no login de quem participa de várias. */
 export interface OrgOption {
   id: string;
   slug: string;
   name: string;
   logo_url: string | null;
-  role: string;
+  role: UserRole;
 }
-
-// ─── USER ─────────────────────────────────────────────────────────────────────
 
 export type UserRole = 'ADMIN' | 'OPERATOR' | 'VIEWER';
 
@@ -39,9 +45,19 @@ export interface User {
   email: string;
   role: UserRole;
   totp_enabled: boolean;
+  active: boolean;
 }
 
-// ─── CAMERA ───────────────────────────────────────────────────────────────────
+export interface LoginResponse {
+  access_token: string;
+  refresh_token?: string;
+  requires_2fa?: boolean;
+  requires_org_selection?: boolean;
+  temp_token?: string;
+  orgs?: OrgOption[];
+}
+
+// ─── CÂMERA ───────────────────────────────────────────────────────────────────
 
 export type CameraStatus = 'ONLINE' | 'OFFLINE' | 'UNKNOWN';
 
@@ -49,118 +65,83 @@ export interface Camera {
   id: string;
   name: string;
   status: CameraStatus;
-  ptz_enabled: boolean;
+  location_id: string | null;
+  recording_enabled: boolean;
   lat: number | null;
   lng: number | null;
-  location: { id: string; name: string } | null;
-  thumbnail_url: string | null;
-  created_at: string;
 }
 
-export interface CameraDetail extends Camera {
-  privacy_zones_count: number;
-  health: {
-    last_seen_at: string | null;
-    recording_confidence: number;
-  };
+export interface CameraInput {
+  name: string;
+  /** Ausente mantém o endereço atual. */
+  rtsp_url?: string;
+  location_id: string | null;
+  lat: number | null;
+  lng: number | null;
+  recording_enabled: boolean;
 }
 
-export interface StreamUrlResponse {
-  type: 'webrtc' | 'hls';
-  url: string;
-  expires_at: string;
-  fallback_hls?: string;
+export interface Location {
+  id: string;
+  name: string;
+  address: string | null;
 }
 
-// ─── ALERT ────────────────────────────────────────────────────────────────────
+export interface CameraHealth {
+  camera_id: string;
+  status: CameraStatus;
+  last_seen_at: string | null;
+  /** Porcentagem das últimas 24 horas que foi gravada. Nulo com a gravação desligada. */
+  recording_confidence_score: number | null;
+}
 
-export type AlertType = 'CAMERA_OFFLINE' | 'CAMERA_ONLINE' | 'MOTION_DETECTED' | 'LOW_CONFIDENCE';
-export type AlertSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
+export interface StreamUrls {
+  webrtc_url: string;
+  hls_url: string;
+}
+
+export interface ConnectionTest {
+  reachable: boolean;
+  error: string | null;
+  warning: string | null;
+}
+
+// ─── ALERTA ───────────────────────────────────────────────────────────────────
+
 export type AlertStatus = 'TRIGGERED' | 'ACKNOWLEDGED' | 'RESOLVED';
 
 export interface Alert {
   id: string;
-  type: AlertType;
+  type: 'CAMERA_OFFLINE' | 'CAMERA_ONLINE' | 'MOTION_DETECTED' | 'LOW_CONFIDENCE';
   message: string;
   camera_id: string;
-  org_id: string;
-  severity: AlertSeverity;
+  severity: 'INFO' | 'WARNING' | 'CRITICAL';
   status: AlertStatus;
   triggered_at: string;
   acknowledged_at: string | null;
-  acknowledged_by: string | null;
+  resolved_at: string | null;
 }
 
-// ─── RECORDING ────────────────────────────────────────────────────────────────
+// ─── GRAVAÇÃO ─────────────────────────────────────────────────────────────────
 
-export interface Recording {
-  id: string;
-  started_at: string;
-  ended_at: string | null;
-  duration_seconds: number | null;
-  size_bytes: number | null;
-  thumbnail_url: string | null;
-}
-
-export interface TimelineSegment {
-  started_at: string;
-  ended_at: string;
-  recording_id: string;
-  has_motion: boolean;
-}
-
-export interface TimelineGap {
-  from: string;
-  to: string;
-  reason?: string;
+export interface Segment {
+  start: string;
+  end: string;
 }
 
 export interface Timeline {
   camera_id: string;
-  from: string;
-  to: string;
-  segments: TimelineSegment[];
-  gaps: TimelineGap[];
+  segments: Segment[];
+  recorded_seconds: number;
 }
 
-// ─── API ──────────────────────────────────────────────────────────────────────
+// ─── AUDITORIA ────────────────────────────────────────────────────────────────
 
-export interface PaginatedResponse<T> {
-  data: T[];
-  pagination: {
-    next_cursor: string | null;
-    has_more: boolean;
-    limit: number;
-  };
-}
-
-export interface ApiError {
-  error: {
-    code: string;
-    message: string;
-    status: number;
-    timestamp: string;
-    request_id?: string;
-  };
-}
-
-// ─── AUTH ─────────────────────────────────────────────────────────────────────
-
-export interface LoginResponse {
-  access_token: string;
-  refresh_token?: string;
-  expires_in: number;
-  requires_2fa: boolean;
-  requires_org_selection: boolean;
-  temp_token?: string;
-  user_id?: string;
-  org_id?: string;
-  role?: string;
-  orgs?: OrgOption[];
-}
-
-export interface AuthState {
-  user: User | null;
-  org: Org | null;
-  isAuthenticated: boolean;
+export interface AuditEntry {
+  id: string;
+  action: string;
+  user_email: string | null;
+  resource_name: string | null;
+  ip_address: string | null;
+  occurred_at: string;
 }

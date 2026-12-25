@@ -51,9 +51,15 @@ services:
     volumes:
       - ./infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro
       - mediamtx_recordings:/tmp/recordings
+    environment:
+      # Endereços pelos quais o navegador chega ao vídeo, separados por vírgula
+      MTX_WEBRTCADDITIONALHOSTS: ${MEDIA_HOSTS:-localhost}
     ports:
       - "8554:8554"   # RTSP
       - "8889:8889"   # WebRTC (WHEP/WHIP)
+      - "8189:8189/udp"   # Vídeo do WebRTC
+      - "8189:8189/tcp"   # Vídeo do WebRTC quando o UDP não passa
+      - "9996:9996"   # Gravações
       - "8888:8888"   # HLS
       - "127.0.0.1:9997:9997"   # API de administração, sem autenticação
     extra_hosts:
@@ -126,6 +132,10 @@ services:
       MEDIAMTX_API_URL: http://mediamtx:9997
       MEDIAMTX_PUBLIC_URL: ${MEDIAMTX_PUBLIC_URL:-http://localhost:8889}
       MEDIAMTX_HLS_URL: ${MEDIAMTX_HLS_URL:-http://localhost:8888}
+      MEDIAMTX_PLAYBACK_API_URL: http://mediamtx:9996
+      MEDIAMTX_PLAYBACK_URL: ${MEDIAMTX_PLAYBACK_URL:-http://localhost:9996}
+      # Uma câmera de 2 Mbps ocupa cerca de 21 GB por dia. Em produção, dimensione o disco e use 0 (retenção do plano)
+      RECORDING_MAX_RETENTION_DAYS: ${RECORDING_MAX_RETENTION_DAYS:-1}
       R2_ENDPOINT: ${R2_ENDPOINT:-http://storage:9000}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-devadmin}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-devadmin}

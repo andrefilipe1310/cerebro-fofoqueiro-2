@@ -7,6 +7,7 @@ package com.fofoqueiro.camera.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fofoqueiro.camera.domain.entity.Camera;
 import com.fofoqueiro.camera.repository.CameraRepository;
+import com.fofoqueiro.tenant.service.TenantService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,6 +33,7 @@ public class MediaMtxSyncService {
     private final CameraRepository cameraRepository;
     private final EncryptionService encryptionService;
     private final RestTemplate restTemplate;
+    private final TenantService tenantService;
 
     @Value("${mediamtx.api-url:http://mediamtx:9997}")
     private String mediamtxApiUrl;
@@ -63,7 +65,10 @@ public class MediaMtxSyncService {
         unregister(camera);
         try {
             restTemplate.postForEntity(pathUri("add", camera),
-                    Map.of("source", encryptionService.decrypt(camera.getRtspUrlEncrypted()), "sourceOnDemand", false),
+                    Map.of("source", encryptionService.decrypt(camera.getRtspUrlEncrypted()),
+                            "sourceOnDemand", false,
+                            "record", camera.isRecordingEnabled(),
+                            "recordDeleteAfter", tenantService.findById(camera.getOrgId()).retentionDays() * 24 + "h"),
                     String.class);
             log.info("Câmera registrada no MediaMTX: {}", camera.mediaPath());
         } catch (RestClientException e) {

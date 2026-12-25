@@ -1,33 +1,45 @@
 // @path frontend/src/lib/hooks/useCameras.ts
 // @owner frontend
-// @responsibility Hook de câmeras — lista e detalhe com React Query
-// @see docs/CODE_STYLE.md#padroes-obrigatorios | docs/API_CONTRACTS.md#cameras-list
-'use client';
+// @responsibility Consultas compartilhadas de câmeras, locais, saúde e gravação das últimas 24 horas
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { camerasApi } from '@/lib/api/cameras';
+import { camerasApi, locationsApi } from '@/lib/api/cameras';
+import { recordingsApi } from '@/lib/api/recordings';
 
-export function useCameras(params?: { status?: string; location_id?: string }) {
+export function useCameras() {
   return useQuery({
-    queryKey: ['cameras', params],
-    queryFn: () => camerasApi.list(params).then((r) => r.data),
-    staleTime: 30_000,
+    queryKey: ['cameras'],
+    queryFn: camerasApi.list,
+    refetchInterval: 15_000, // o estado é medido a cada 30 s
   });
 }
 
-export function useCamera(id: string) {
-  return useQuery({
-    queryKey: ['cameras', id],
-    queryFn: () => camerasApi.get(id).then((r) => r.data),
-    staleTime: 30_000,
-    enabled: !!id,
-  });
+export function useHealth() {
+  const query = useQuery({ queryKey: ['health'], queryFn: camerasApi.health, refetchInterval: 30_000 });
+  return useMemo(() => new Map(query.data?.map((h) => [h.camera_id, h])), [query.data]);
 }
 
-export function useLiveUrl(cameraId: string) {
+export function useLocations() {
+  return useQuery({ queryKey: ['locations'], queryFn: locationsApi.list });
+}
+
+export function useLocationNames() {
+  const { data } = useLocations();
+  return useMemo(() => new Map(data?.map((l) => [l.id, l.name])), [data]);
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** O que cada câmera gravou nas últimas 24 horas, com o período exato consultado. */
+export function useCoverage() {
   return useQuery({
-    queryKey: ['cameras', cameraId, 'live'],
-    queryFn: () => camerasApi.getLiveUrl(cameraId).then((r) => r.data),
-    staleTime: 50 * 60 * 1000,  // 50 minutos (token expira em 1h)
-    enabled: !!cameraId,
+    queryKey: ['coverage'],
+    queryFn: async () => {
+      const to = new Date();
+      const from = new Date(to.getTime() - DAY);
+      const timelines = await recordingsApi.coverage(from, to);
+      return { from, to, byCamera: new Map(timelines.map((t) => [t.camera_id, t])) };
+    },
+    refetchInterval: 60_000,
   });
 }

@@ -1,7 +1,6 @@
 package com.fofoqueiro.chms.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fofoqueiro.chms.domain.entity.CameraHealthState;
 import com.fofoqueiro.chms.domain.entity.HealthEvent;
 import com.fofoqueiro.chms.repository.CameraHealthStateRepository;
@@ -10,7 +9,6 @@ import com.fofoqueiro.shared.event.DomainEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,7 +32,6 @@ public class MediaMtxPollingService {
     private final CameraHealthStateRepository healthStateRepository;
     private final HealthEventRepository healthEventRepository;
     private final DomainEventPublisher eventPublisher;
-    private final ObjectMapper objectMapper;
     private final RestTemplate restTemplate;
 
     @Value("${mediamtx.api-url:http://mediamtx:9997}")
@@ -63,9 +60,6 @@ public class MediaMtxPollingService {
                 state.setStatus(newStatus);
                 state.setLastSeenAt(isOnline ? OffsetDateTime.now() : state.getLastSeenAt());
                 state.setConsecutiveFailures(isOnline ? 0 : state.getConsecutiveFailures() + 1);
-                if (isOnline) {
-                    state.setRecordingConfidenceScore(BigDecimal.valueOf(100));
-                }
                 healthStateRepository.save(state);
 
                 String eventType = isOnline ? "CAME_ONLINE" : "WENT_OFFLINE";
@@ -110,16 +104,15 @@ public class MediaMtxPollingService {
 
     private Map<String, JsonNode> fetchActivePathDetails() {
         try {
-            ResponseEntity<String> response = restTemplate.getForEntity(
-                    mediamtxApiUrl + "/v3/paths/list", String.class);
-            JsonNode root = objectMapper.readTree(response.getBody());
             Map<String, JsonNode> paths = new HashMap<>();
-            JsonNode items = root.get("items");
-            if (items != null && items.isArray()) {
-                for (JsonNode item : items) {
-                    JsonNode name = item.get("name");
-                    if (name != null) paths.put(name.asText(), item);
-                }
+            int pages = 1;
+            // Sem percorrer as páginas, da 101ª câmera em diante todas pareceriam fora do ar
+            for (int page = 0; page < pages; page++) {
+                JsonNode root = restTemplate.getForObject(
+                        mediamtxApiUrl + "/v3/paths/list?itemsPerPage=1000&page=" + page, JsonNode.class);
+                if (root == null) break;
+                pages = root.path("pageCount").asInt(1);
+                root.path("items").forEach(item -> paths.put(item.path("name").asText(), item));
             }
             return paths;
         } catch (Exception e) {

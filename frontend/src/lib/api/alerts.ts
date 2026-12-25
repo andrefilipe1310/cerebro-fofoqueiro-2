@@ -1,14 +1,12 @@
 // @path frontend/src/lib/api/alerts.ts
 // @owner frontend
-// @responsibility Funções de alertas — listar, acknowledger
-// @see docs/API_CONTRACTS.md#alert-endpoints
+// @responsibility Alertas: lista e reconhecimento
 import { apiClient } from './client';
-import type { Alert, PaginatedResponse } from '@/types';
+import type { Alert, AlertStatus, Page } from '@/types';
 
 export const alertsApi = {
-  list: (params?: { acknowledged?: boolean; camera_id?: string; limit?: number; cursor?: string }) =>
-    apiClient.get<PaginatedResponse<Alert>>('/alerts', { params }),
-
-  acknowledge: (id: string) =>
-    apiClient.patch<{ id: string; acknowledged_at: string }>(`/alerts/${id}/acknowledge`),
+  list: (params: { status?: AlertStatus; page?: number; size?: number }) =>
+    apiClient.get<Page<Alert>>('/alerts', { params }).then((r) => r.data),
+  acknowledge: (id: string) => apiClient.patch<Alert>(`/alerts/${id}/acknowledge`),
+  acknowledgeAll: () => apiClient.patch<{ acknowledged: number }>('/alerts/acknowledge-all').then((r) => r.data.acknowledged),
 };

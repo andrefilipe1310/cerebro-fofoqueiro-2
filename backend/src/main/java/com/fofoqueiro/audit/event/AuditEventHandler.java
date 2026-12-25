@@ -20,7 +20,7 @@ public class AuditEventHandler implements DomainEventHandler {
 
     @Override
     public Set<String> topics() {
-        return Set.of("auth.events", "camera.events", "health.events", "alert.events", "organization.events");
+        return Set.of("auth.events", "camera.events", "health.events", "recording.events", "organization.events");
     }
 
     @Override

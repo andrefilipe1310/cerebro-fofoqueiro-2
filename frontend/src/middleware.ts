@@ -1,3 +1,6 @@
+// @path frontend/src/middleware.ts
+// @owner frontend
+// @responsibility Manda para o login quem ainda não entrou
 import { NextRequest, NextResponse } from 'next/server';
 
 const PUBLIC_PATHS = ['/login', '/2fa', '/workspace'];
@@ -21,5 +24,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/).*)'],
+  matcher: ['/((?!_next/static|_next/image|icon.svg|api/).*)'],
 };

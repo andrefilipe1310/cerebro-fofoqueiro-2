@@ -3,6 +3,7 @@
 // @responsibility Axios client configurado — interceptors para JWT + refresh automático
 // @see docs/SECURITY_LGPD.md#autenticacao | docs/API_CONTRACTS.md#convencoes
 import axios, { AxiosError, AxiosInstance } from 'axios';
+import { clearSession, storeTokens } from './session';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
 
@@ -33,9 +34,7 @@ async function refreshSession(): Promise<string> {
   if (!refreshToken) throw new Error('No refresh token');
 
   const { data } = await axios.post(`${BASE_URL}/api/v1/auth/refresh`, { refresh_token: refreshToken });
-  sessionStorage.setItem('access_token', data.access_token);
-  sessionStorage.setItem('refresh_token', data.refresh_token);
-  document.cookie = `access_token=${data.access_token}; path=/; SameSite=Lax`;
+  storeTokens(data);
   return data.access_token;
 }
 
@@ -66,7 +65,7 @@ apiClient.interceptors.response.use(
 
         return apiClient(originalRequest);
       } catch {
-        sessionStorage.clear();
+        clearSession();
         window.location.href = '/login';
       }
     }

@@ -19,11 +19,12 @@ public record AlertResponse(
         AlertStatus status,
         @JsonProperty("triggered_at") OffsetDateTime triggeredAt,
         @JsonProperty("acknowledged_at") OffsetDateTime acknowledgedAt,
-        @JsonProperty("acknowledged_by") UUID acknowledgedBy
+        @JsonProperty("acknowledged_by") UUID acknowledgedBy,
+        @JsonProperty("resolved_at") OffsetDateTime resolvedAt
 ) {
     public static AlertResponse from(Alert a) {
         return new AlertResponse(a.getId(), a.getCameraId(), a.getOrgId(),
                 a.getType(), a.getMessage(), a.getSeverity(), a.getStatus(),
-                a.getTriggeredAt(), a.getAcknowledgedAt(), a.getAcknowledgedBy());
+                a.getTriggeredAt(), a.getAcknowledgedAt(), a.getAcknowledgedBy(), a.getResolvedAt());
     }
 }

@@ -1,72 +1,107 @@
 'use client';
-
+// @path frontend/src/app/(dashboard)/map/page.tsx
+// @owner frontend
+// @responsibility Câmeras no mapa, com estado e atalho para o vídeo
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '@/lib/api/client';
-import type { Camera } from '@/types';
+import type { LayerGroup, Map as LeafletMap } from 'leaflet';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { STATUS, StatusDot } from '@/components/features/cameras/StatusBadge';
+import { LoadError, PageHeader } from '@/components/ui/Page';
+import { useCameras } from '@/lib/hooks/useCameras';
+import type { Camera, CameraStatus } from '@/types';
+
+const BRAZIL: [number, number] = [-15.78, -47.93];
+
+const hasPlace = (c: Camera): c is Camera & { lat: number; lng: number } => c.lat != null && c.lng != null;
+
+/** Montado nó a nó: o nome da câmera é texto livre e, como HTML, poderia executar código de outra pessoa. */
+function popup(camera: Pick<Camera, 'name' | 'status'>, open: () => void): HTMLElement {
+  const root = document.createElement('div');
+  const name = document.createElement('p');
+  name.className = '!m-0 text-sm font-medium';
+  name.textContent = camera.name;
+  const status = document.createElement('p');
+  status.className = `!m-0 !mt-1 text-sm ${STATUS[camera.status].text}`;
+  status.textContent = STATUS[camera.status].label;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'mt-2 rounded text-sm font-medium text-primary-text underline underline-offset-4';
+  button.textContent = 'Abrir ao vivo';
+  button.onclick = open;
+  root.append(name, status, button);
+  return root;
+}
 
 export default function MapPage() {
-  const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<unknown>(null);
-
-  const { data } = useQuery<{ content: Camera[] }>({
-    queryKey: ['cameras-map'],
-    queryFn: () => apiClient.get('/cameras?size=200').then(r => r.data),
-  });
+  const router = useRouter();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [map, setMap] = useState<{ L: typeof import('leaflet'); map: LeafletMap; markers: LayerGroup } | null>(null);
+  const centered = useRef(false);
+  const { data: cameras, isError, refetch } = useCameras();
 
   useEffect(() => {
-    if (!mapRef.current || mapInstanceRef.current) return;
-
-    const initMap = async () => {
-      const L = (await import('leaflet')).default;
-
-      const container = mapRef.current as HTMLDivElement & { _leaflet_id?: number };
-      delete container._leaflet_id;
-      const map = L.map(container).setView([-15.78, -47.93], 5);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors',
-      }).addTo(map);
-      mapInstanceRef.current = map;
-    };
-    initMap();
-
+    let cancelled = false;
+    let instance: LeafletMap | undefined;
+    import('leaflet').then(({ default: L }) => {
+      if (cancelled || !containerRef.current) return;
+      instance = L.map(containerRef.current).setView(BRAZIL, 4);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(instance);
+      setMap({ L, map: instance, markers: L.layerGroup().addTo(instance) });
+    });
     return () => {
-      if (mapInstanceRef.current) {
-        (mapInstanceRef.current as { remove: () => void }).remove();
-        mapInstanceRef.current = null;
-      }
+      cancelled = true;
+      centered.current = false;
+      instance?.remove();
+      setMap(null);
     };
   }, []);
 
+  // Só refaz os pontos quando algo visível neles muda; senão, cada atualização fecharia o balão aberto
+  const placed = cameras?.filter(hasPlace) ?? [];
+  const signature = JSON.stringify(placed.map((c) => [c.id, c.name, c.status, c.lat, c.lng]));
+
   useEffect(() => {
-    if (!mapInstanceRef.current || !data?.content) return;
+    if (!map) return;
+    const { L, markers } = map;
+    const points: [string, string, CameraStatus, number, number][] = JSON.parse(signature);
+    markers.clearLayers();
+    points.forEach(([id, name, status, lat, lng]) => {
+      const icon = L.divIcon({
+        className: '',
+        html: `<span class="block h-4 w-4 rounded-full border-2 border-background ring-2 ${status === 'OFFLINE' ? 'bg-danger ring-danger/40' : status === 'ONLINE' ? 'bg-success ring-success/40' : 'bg-muted-foreground ring-muted-foreground/40'}"></span>`,
+        iconSize: [16, 16],
+      });
+      L.marker([lat, lng], { icon, alt: `${name}, ${STATUS[status].label}` })
+        .bindPopup(popup({ name, status }, () => router.push(`/cameras/${id}`)))
+        .addTo(markers);
+    });
+    if (points.length && !centered.current) {
+      centered.current = true;
+      map.map.fitBounds(L.latLngBounds(points.map((p) => [p[3], p[4]])), { padding: [60, 60], maxZoom: 17 });
+    }
+  }, [map, signature, router]);
 
-    const addMarkers = async () => {
-      const L = (await import('leaflet')).default;
-      const map = mapInstanceRef.current as { addLayer: (l: unknown) => void };
-
-      data.content
-        .filter((cam) => cam.lat != null && cam.lng != null)
-        .forEach((cam) => {
-          const icon = L.divIcon({
-            html: `<div style="width:14px;height:14px;border-radius:50%;background:${cam.status === 'ONLINE' ? '#22c55e' : '#ef4444'};border:2px solid white;box-shadow:0 0 4px rgba(0,0,0,0.3)"></div>`,
-            className: '',
-            iconSize: [14, 14],
-            iconAnchor: [7, 7],
-          });
-          L.marker([cam.lat!, cam.lng!], { icon })
-            .bindPopup(`<b>${cam.name}</b><br>Status: <b style="color:${cam.status === 'ONLINE' ? 'green' : 'red'}">${cam.status}</b>`)
-            .addTo(map as unknown as L.Map);
-        });
-    };
-    addMarkers();
-  }, [data]);
+  const unplaced = cameras?.filter((c) => !hasPlace(c)) ?? [];
 
   return (
-    <div>
-      <h1 className="text-2xl font-semibold mb-4">Mapa de Câmeras</h1>
-      <div ref={mapRef} className="w-full rounded-xl border overflow-hidden" style={{ height: '600px' }} />
-    </div>
+    <>
+      <PageHeader title="Mapa">
+        <p className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+          {(['ONLINE', 'OFFLINE', 'UNKNOWN'] as const).map((status) => (
+            <span key={status} className="flex items-center gap-2"><StatusDot status={status} /> {STATUS[status].label}</span>
+          ))}
+        </p>
+      </PageHeader>
+      {isError && <LoadError what="as câmeras" onRetry={refetch} />}
+      <div ref={containerRef} className="h-[60dvh] min-h-80 w-full overflow-hidden rounded-lg border lg:h-[calc(100dvh-14rem)]" />
+      {unplaced.length > 0 && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Sem posição no mapa:{' '}
+          {unplaced.map((c, i) => <span key={c.id}>{i > 0 && ', '}<Link href={`/cameras/${c.id}`} className="text-foreground underline-offset-4 hover:underline">{c.name}</Link></span>)}. Edite a câmera para informar.
+        </p>
+      )}
+    </>
   );
 }

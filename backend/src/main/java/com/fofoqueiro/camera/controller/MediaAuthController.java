@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.OffsetDateTime;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -19,6 +20,7 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class MediaAuthController {
 
+    private static final Set<Object> VIEWER_ACTIONS = Set.of("read", "playback");
     private static final Pattern CAMERA_PATH = Pattern.compile("org_[\\w-]+/camera_([\\w-]+)/main");
 
     private final CameraRepository cameraRepository;
@@ -26,8 +28,8 @@ public class MediaAuthController {
     @PostMapping("/auth")
     public ResponseEntity<Void> authenticate(@RequestBody Map<String, Object> body) {
         try {
-            // O token é de quem assiste: publicar com ele permitiria trocar a imagem da câmera
-            if (!"read".equals(body.get("action")) || !(body.get("path") instanceof String path)) {
+            // O token é de quem assiste, ao vivo ou gravado: publicar com ele permitiria trocar a imagem da câmera
+            if (!VIEWER_ACTIONS.contains(body.get("action")) || !(body.get("path") instanceof String path)) {
                 return ResponseEntity.status(403).build();
             }
             String token = extractToken(body);

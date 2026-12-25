@@ -1,18 +1,23 @@
 // @path frontend/src/lib/api/recordings.ts
 // @owner frontend
-// @responsibility Funções de gravações — timeline, download URL
-// @see docs/API_CONTRACTS.md#cameras-recordings
+// @responsibility Gravações: o que existe em cada horário e o endereço do vídeo
 import { apiClient } from './client';
-import type { PaginatedResponse, Recording } from '@/types';
+import type { Timeline } from '@/types';
+
+const urlFor = (kind: 'play-url' | 'clip-url') => (cameraId: string, start: Date, seconds: number) =>
+  apiClient
+    .get<{ url: string }>(`/recordings/${kind}`, { params: { cameraId, start: start.toISOString(), seconds } })
+    .then((r) => r.data.url);
 
 export const recordingsApi = {
-  listByCamera: (
-    cameraId: string,
-    params?: { from?: string; to?: string; limit?: number; cursor?: string }
-  ) => apiClient.get<PaginatedResponse<Recording>>(`/cameras/${cameraId}/recordings`, { params }),
-
-  getDownloadUrl: (cameraId: string, recordingId: string) =>
-    apiClient.get<{ download_url: string; expires_at: string; filename: string }>(
-      `/cameras/${cameraId}/recordings/${recordingId}/download`
-    ),
+  timeline: (cameraId: string, from: Date, to: Date) =>
+    apiClient
+      .get<Timeline>('/recordings/timeline', { params: { cameraId, from: from.toISOString(), to: to.toISOString() } })
+      .then((r) => r.data),
+  coverage: (from: Date, to: Date) =>
+    apiClient
+      .get<Timeline[]>('/recordings/coverage', { params: { from: from.toISOString(), to: to.toISOString() } })
+      .then((r) => r.data),
+  playUrl: urlFor('play-url'),
+  clipUrl: urlFor('clip-url'),
 };

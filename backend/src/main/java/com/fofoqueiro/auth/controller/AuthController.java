@@ -1,5 +1,6 @@
 package com.fofoqueiro.auth.controller;
 
+import com.fofoqueiro.auth.dto.request.ChangePasswordRequest;
 import com.fofoqueiro.auth.dto.request.LoginRequest;
 import com.fofoqueiro.auth.dto.request.RefreshRequest;
 import com.fofoqueiro.auth.dto.request.SelectOrgRequest;
@@ -51,7 +52,14 @@ public class AuthController {
     @PostMapping("/2fa/confirm")
     public ResponseEntity<Void> confirmTotp(@AuthenticationPrincipal String userId,
                                             @Valid @RequestBody TotpConfirmRequest req) {
-        authService.confirmTotp(UUID.fromString(userId), req.totpCode());
+        authService.confirmTotp(UUID.fromString(userId), OrgContext.get(), req.totpCode());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal String userId,
+                                               @Valid @RequestBody ChangePasswordRequest req) {
+        authService.changePassword(UUID.fromString(userId), OrgContext.get(), req);
         return ResponseEntity.noContent().build();
     }
 

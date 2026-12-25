@@ -50,6 +50,10 @@ public class Camera {
     @Column(name = "ptz_enabled", nullable = false)
     private boolean ptzEnabled;
 
+    @Column(name = "recording_enabled", nullable = false)
+    @Builder.Default
+    private boolean recordingEnabled = true;
+
     @Column(name = "stream_token")
     private String streamToken;
 

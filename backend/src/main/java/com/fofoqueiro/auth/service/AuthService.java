@@ -3,6 +3,7 @@ package com.fofoqueiro.auth.service;
 import com.fofoqueiro.auth.domain.entity.RefreshToken;
 import com.fofoqueiro.auth.domain.entity.User;
 import com.fofoqueiro.auth.domain.entity.UserMembership;
+import com.fofoqueiro.auth.dto.request.ChangePasswordRequest;
 import com.fofoqueiro.auth.dto.request.LoginRequest;
 import com.fofoqueiro.auth.dto.request.RefreshRequest;
 import com.fofoqueiro.auth.dto.request.SelectOrgRequest;
@@ -99,8 +100,7 @@ public class AuthService {
         User user = userFromTempToken(req.tempToken(), LoginStep.ORG_SELECTION);
         UserMembership membership = membershipRepository.findActiveByUserIdAndOrgId(user.getId(), req.orgId())
                 .orElseThrow(() -> new AuthException("Organização inválida ou sem permissão"));
-
-        return issueTokens(user, membership);
+        return openSession(user, membership);
     }
 
     /** Gera o segredo, mas só liga o 2FA em {@link #confirmTotp}. */
@@ -114,8 +114,9 @@ public class AuthService {
     }
 
     @Transactional
-    public void confirmTotp(UUID userId, String code) {
-        requireTotpDisabled(requireActiveUser(userId));
+    public void confirmTotp(UUID userId, UUID orgId, String code) {
+        User user = requireActiveUser(userId);
+        requireTotpDisabled(user);
         String secret = redisTemplate.opsForValue().get(TOTP_SETUP_KEY + userId);
         if (secret == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Configuração expirada. Gere um novo QR code.");
@@ -125,6 +126,22 @@ public class AuthService {
         }
         userRepository.enableTotp(userId, secret);
         redisTemplate.delete(TOTP_SETUP_KEY + userId);
+        publishAuthEvent(user, orgId, "TWO_FACTOR_ENABLED");
+    }
+
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public void changePassword(UUID userId, UUID orgId, ChangePasswordRequest req) {
+        User user = requireActiveUser(userId);
+        requireUnlocked(user);
+        if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
+            // Uma sessão aberta por engano não pode servir para testar senhas sem limite
+            userRepository.recordFailedAttempt(userId);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A senha atual não confere");
+        }
+        user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
+        userRepository.save(user);
+        refreshTokenRepository.revokeAllByUserId(userId);
+        publishAuthEvent(user, orgId, "PASSWORD_CHANGED");
     }
 
     @Transactional
@@ -160,7 +177,9 @@ public class AuthService {
                 redisTemplate.opsForValue().set("blacklist:" + accessToken, "1",
                         remainingMs, TimeUnit.MILLISECONDS);
             }
-            refreshTokenRepository.revokeAllByUserId(UUID.fromString(claims.getSubject()));
+            UUID userId = UUID.fromString(claims.getSubject());
+            refreshTokenRepository.revokeAllByUserId(userId);
+            userRepository.findById(userId).ifPresent(user -> publishAuthEvent(user, orgId, "USER_LOGGED_OUT"));
         } catch (Exception e) {
             log.warn("Logout com token inválido: {}", e.getMessage());
         }
@@ -213,7 +232,7 @@ public class AuthService {
         userRepository.recordSuccessfulLogin(user.getId(), OffsetDateTime.now());
 
         if (memberships.size() == 1) {
-            return issueTokens(user, memberships.get(0));
+            return openSession(user, memberships.get(0));
         }
         // Múltiplas orgs: busca dados das orgs para o picker (cross-schema read grant aplicado em V3)
         List<OrgOption> orgs = loadOrgOptions(memberships);
@@ -242,6 +261,12 @@ public class AuthService {
         }).toList();
     }
 
+    /** Renovar a sessão a cada 15 minutos não é um novo login, por isso o registro fica aqui e não em issueTokens. */
+    private AuthResponse openSession(User user, UserMembership membership) {
+        publishAuthEvent(user, membership.getOrgId(), "USER_LOGGED_IN");
+        return issueTokens(user, membership);
+    }
+
     private AuthResponse issueTokens(User user, UserMembership membership) {
         String accessToken = jwtService.generateAccessToken(user, membership.getOrgId(), membership.getRole().name());
         String rawRefresh  = UUID.randomUUID().toString();
@@ -256,7 +281,6 @@ public class AuthService {
                 .build();
         refreshTokenRepository.save(rt);
 
-        publishAuthEvent(user, membership, "USER_LOGGED_IN");
 
         return AuthResponse.authenticated(
                 accessToken, rawRefresh,
@@ -265,12 +289,11 @@ public class AuthService {
         );
     }
 
-    private void publishAuthEvent(User user, UserMembership membership, String eventType) {
+    private void publishAuthEvent(User user, UUID orgId, String eventType) {
         eventPublisher.publish("auth.events", eventType, Map.of(
                 "userId", user.getId().toString(),
-                "orgId", membership.getOrgId().toString(),
-                "email", user.getEmail(),
-                "role", membership.getRole().name()));
+                "orgId", orgId.toString(),
+                "email", user.getEmail()));
     }
 
     private String hashToken(String token) {

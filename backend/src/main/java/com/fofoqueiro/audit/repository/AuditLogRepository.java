@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,18 +16,16 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
 
     Optional<AuditLog> findByEventId(String eventId);
 
-    @Query(value = "SELECT * FROM audit.audit_logs WHERE org_id = :orgId ORDER BY occurred_at DESC",
-           countQuery = "SELECT count(*) FROM audit.audit_logs WHERE org_id = :orgId",
-           nativeQuery = true)
-    Page<AuditLog> findByOrgId(UUID orgId, Pageable pageable);
+    String FILTERS = """
+            WHERE org_id = :orgId
+              AND (CAST(:action AS text) IS NULL OR action = CAST(:action AS text))
+              AND (CAST(:userId AS uuid) IS NULL OR user_id = CAST(:userId AS uuid))
+              AND (CAST(:from AS timestamptz) IS NULL OR occurred_at >= CAST(:from AS timestamptz))
+              AND (CAST(:to AS timestamptz) IS NULL OR occurred_at < CAST(:to AS timestamptz))
+            """;
 
-    @Query(value = "SELECT * FROM audit.audit_logs WHERE org_id = :orgId AND action = :action ORDER BY occurred_at DESC",
-           countQuery = "SELECT count(*) FROM audit.audit_logs WHERE org_id = :orgId AND action = :action",
+    @Query(value = "SELECT * FROM audit.audit_logs " + FILTERS + " ORDER BY occurred_at DESC",
+           countQuery = "SELECT count(*) FROM audit.audit_logs " + FILTERS,
            nativeQuery = true)
-    Page<AuditLog> findByOrgIdAndAction(UUID orgId, String action, Pageable pageable);
-
-    @Query(value = "SELECT * FROM audit.audit_logs WHERE org_id = :orgId AND user_id = :userId ORDER BY occurred_at DESC",
-           countQuery = "SELECT count(*) FROM audit.audit_logs WHERE org_id = :orgId AND user_id = :userId",
-           nativeQuery = true)
-    Page<AuditLog> findByOrgIdAndUserId(UUID orgId, UUID userId, Pageable pageable);
+    Page<AuditLog> search(UUID orgId, String action, UUID userId, OffsetDateTime from, OffsetDateTime to, Pageable pageable);
 }

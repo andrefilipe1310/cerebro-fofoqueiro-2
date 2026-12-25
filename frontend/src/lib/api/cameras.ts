@@ -1,20 +1,23 @@
 // @path frontend/src/lib/api/cameras.ts
 // @owner frontend
-// @responsibility Funções de câmeras — CRUD, stream URL, health, timeline
-// @see docs/API_CONTRACTS.md#camera-endpoints
+// @responsibility Câmeras, locais, saúde e endereço do vídeo ao vivo
 import { apiClient } from './client';
-import type { Camera, CameraDetail, PaginatedResponse, StreamUrlResponse, Timeline } from '@/types';
+import type { Camera, CameraHealth, CameraInput, ConnectionTest, Location, Page, StreamUrls } from '@/types';
 
 export const camerasApi = {
-  list: (params?: { status?: string; location_id?: string; limit?: number; cursor?: string }) =>
-    apiClient.get<PaginatedResponse<Camera>>('/cameras', { params }),
+  // O maior plano tem 500 câmeras; as telas filtram e paginam em cima da lista completa
+  list: () => apiClient.get<Page<Camera>>('/cameras', { params: { size: 500 } }).then((r) => r.data.content),
+  create: (input: CameraInput) => apiClient.post<Camera>('/cameras', input).then((r) => r.data),
+  update: (id: string, input: CameraInput) => apiClient.put<Camera>(`/cameras/${id}`, input).then((r) => r.data),
+  remove: (id: string) => apiClient.delete(`/cameras/${id}`),
+  streamUrls: (id: string) => apiClient.get<StreamUrls>(`/cameras/${id}/stream-url`).then((r) => r.data),
+  testUrl: (rtspUrl: string) =>
+    apiClient.post<ConnectionTest>('/cameras/test-connection', { rtsp_url: rtspUrl }).then((r) => r.data),
+  test: (id: string) => apiClient.post<ConnectionTest>(`/cameras/${id}/test`).then((r) => r.data),
+  health: () => apiClient.get<CameraHealth[]>('/health/cameras').then((r) => r.data),
+};
 
-  get: (id: string) =>
-    apiClient.get<CameraDetail>(`/cameras/${id}`),
-
-  getLiveUrl: (id: string) =>
-    apiClient.get<StreamUrlResponse>(`/cameras/${id}/stream/live`),
-
-  getTimeline: (id: string, from: string, to: string) =>
-    apiClient.get<Timeline>(`/cameras/${id}/timeline`, { params: { from, to } }),
+export const locationsApi = {
+  list: () => apiClient.get<Location[]>('/locations').then((r) => r.data),
+  create: (name: string) => apiClient.post<Location>('/locations', { name }).then((r) => r.data),
 };

@@ -1,6 +1,10 @@
 package com.fofoqueiro.recording.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fofoqueiro.camera.service.CameraService;
+import com.fofoqueiro.camera.service.CameraService.MediaAccess;
+import com.fofoqueiro.shared.event.DomainEventPublisher;
+import com.fofoqueiro.shared.event.ViewAudit;
 import com.fofoqueiro.recording.domain.entity.Recording;
 import com.fofoqueiro.recording.dto.response.DownloadUrlResponse;
 import com.fofoqueiro.recording.dto.response.RecordingResponse;
@@ -12,14 +16,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -27,36 +32,70 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class RecordingService {
 
+    private static final Duration MAX_PERIOD = Duration.ofDays(7);
+    private static final Duration MAX_CLIP = Duration.ofMinutes(30);
+
     private final RecordingRepository recordingRepository;
     private final R2StorageService r2StorageService;
+    private final MediaMtxPlaybackClient playbackClient;
+    private final CameraService cameraService;
+    private final ViewAudit viewAudit;
+    private final DomainEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public Page<RecordingResponse> findByOrg(UUID orgId, Pageable pageable) {
         return recordingRepository.findByOrgId(orgId, pageable).map(RecordingResponse::from);
     }
 
-    @Transactional(readOnly = true)
-    public TimelineResponse findTimeline(UUID cameraId, UUID orgId,
-                                         OffsetDateTime from, OffsetDateTime to) {
-        List<Recording> segments = recordingRepository.findTimeline(cameraId, orgId, from, to);
-        List<TimelineResponse.GapResponse> gaps = new ArrayList<>();
+    public TimelineResponse findTimeline(UUID cameraId, UUID orgId, OffsetDateTime from, OffsetDateTime to) {
+        requirePeriod(from, to);
+        return timeline(cameraService.mediaAccess(orgId, cameraId), from, to);
+    }
 
-        OffsetDateTime cursor = from;
-        for (Recording seg : segments) {
-            if (cursor.isBefore(seg.getStartedAt())) {
-                gaps.add(new TimelineResponse.GapResponse(
-                        cursor.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
-                        seg.getStartedAt().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)));
-            }
-            if (seg.getEndedAt() != null) cursor = seg.getEndedAt();
-        }
-        if (cursor.isBefore(to)) {
-            gaps.add(new TimelineResponse.GapResponse(
-                    cursor.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
-                    to.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)));
-        }
+    /** A linha do tempo de todas as câmeras da organização de uma vez, para o painel inicial. */
+    public List<TimelineResponse> findCoverage(UUID orgId, OffsetDateTime from, OffsetDateTime to) {
+        requirePeriod(from, to);
+        return cameraService.mediaAccessOfAll(orgId).parallelStream()
+                .map(camera -> timeline(camera, from, to))
+                .toList();
+    }
 
-        return new TimelineResponse(segments.stream().map(RecordingResponse::from).toList(), gaps);
+    @Transactional
+    public DownloadUrlResponse findPlayUrl(UUID cameraId, UUID orgId, OffsetDateTime start, Duration duration) {
+        MediaAccess camera = cameraService.mediaAccess(orgId, cameraId);
+        viewAudit.record("recording.events", "RECORDING_VIEWED", cameraId, auditPayload(camera, orgId, start, duration));
+        // fMP4 começa a tocar antes de o arquivo inteiro chegar
+        return new DownloadUrlResponse(playbackClient.videoUrl(camera, start, duration, "fmp4"), camera.expiresAt());
+    }
+
+    @Transactional
+    public DownloadUrlResponse findClipUrl(UUID cameraId, UUID orgId, OffsetDateTime start, Duration duration) {
+        if (duration.compareTo(MAX_CLIP) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O trecho pode ter no máximo " + MAX_CLIP.toMinutes() + " minutos");
+        }
+        MediaAccess camera = cameraService.mediaAccess(orgId, cameraId);
+        eventPublisher.publish("recording.events", "RECORDING_DOWNLOADED", auditPayload(camera, orgId, start, duration));
+        // MP4 comum abre em qualquer aparelho
+        return new DownloadUrlResponse(playbackClient.videoUrl(camera, start, duration, "mp4"), camera.expiresAt());
+    }
+
+    private TimelineResponse timeline(MediaAccess camera, OffsetDateTime from, OffsetDateTime to) {
+        return TimelineResponse.of(camera.cameraId(), playbackClient.segments(camera, from, to));
+    }
+
+    private static void requirePeriod(OffsetDateTime from, OffsetDateTime to) {
+        if (!from.isBefore(to) || Duration.between(from, to).compareTo(MAX_PERIOD) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escolha um período de até " + MAX_PERIOD.toDays() + " dias");
+        }
+    }
+
+    private static Map<String, Object> auditPayload(MediaAccess camera, UUID orgId, OffsetDateTime start, Duration duration) {
+        return Map.of(
+                "cameraId", camera.cameraId().toString(),
+                "orgId", orgId.toString(),
+                "name", camera.cameraName(),
+                "start", start.toString(),
+                "seconds", duration.toSeconds());
     }
 
     @Transactional(readOnly = true)

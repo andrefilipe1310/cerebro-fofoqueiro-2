@@ -11,6 +11,7 @@ import com.fofoqueiro.shared.event.DomainEventPublisher;
 import com.fofoqueiro.tenant.repository.TenantRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -32,8 +34,14 @@ public class TenantService {
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
 
+    /** Limita a retenção do plano ao que cabe no disco. Zero não limita. */
+    @Value("${recording.max-retention-days:0}")
+    private int maxRetentionDays;
+
     private static final String CACHE_KEY = "org:";
     private static final long CACHE_TTL_MINUTES = 5;
+    private static final int MAX_LOGO_LENGTH = 280_000;
+    private static final Pattern LOGO = Pattern.compile("https://|data:image/(png|jpeg|webp|svg\\+xml);base64,");
 
     @Transactional(readOnly = true)
     public TenantResponse findById(UUID tenantId) {
@@ -49,7 +57,7 @@ public class TenantService {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Organização não encontrada"));
 
-        TenantResponse response = TenantResponse.from(tenant);
+        TenantResponse response = toResponse(tenant);
         cacheResponse(CACHE_KEY + tenantId, response);
         return response;
     }
@@ -69,7 +77,7 @@ public class TenantService {
         Tenant tenant = tenantRepository.findByDomain(domain)
                 .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Organização não encontrada para domínio: " + domain));
 
-        TenantResponse response = TenantResponse.from(tenant);
+        TenantResponse response = toResponse(tenant);
         cacheResponse(key, response);
         return response;
     }
@@ -89,7 +97,7 @@ public class TenantService {
         Tenant tenant = tenantRepository.findBySlug(slug)
                 .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Organização não encontrada para slug: " + slug));
 
-        TenantResponse response = TenantResponse.from(tenant);
+        TenantResponse response = toResponse(tenant);
         cacheResponse(key, response);
         return response;
     }
@@ -99,20 +107,25 @@ public class TenantService {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Organização não encontrada"));
 
-        if (req.name() != null) tenant.setName(req.name());
+        String previousDomain = tenant.getDomain();
+        if (req.name() != null && !req.name().isBlank()) tenant.setName(req.name().trim());
         if (req.domain() != null) {
             // Domínio de outra organização mostraria a tela de login dela com a marca desta
             tenantRepository.findByDomain(req.domain()).filter(other -> !other.getId().equals(tenantId)).ifPresent(other -> {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Domínio já usado por outra organização");
             });
-            tenant.setDomain(req.domain());
+            tenant.setDomain(blankToNull(req.domain()));
         }
-        if (req.logoUrl() != null) tenant.setLogoUrl(req.logoUrl());
-        if (req.cssOverride() != null) tenant.setCssOverride(req.cssOverride());
+        if (req.logoUrl() != null) {
+            requireImage(req.logoUrl());
+            tenant.setLogoUrl(blankToNull(req.logoUrl()));
+        }
+        if (req.cssOverride() != null) tenant.setCssOverride(blankToNull(req.cssOverride()));
 
         tenantRepository.save(tenant);
-        invalidateCache(tenantId);
-        return TenantResponse.from(tenant);
+        invalidateCache(tenant, previousDomain);
+        publishTenantEvent(tenant, "ORGANIZATION_UPDATED");
+        return toResponse(tenant);
     }
 
     @Transactional
@@ -131,16 +144,30 @@ public class TenantService {
         tenantRepository.save(tenant);
 
         publishTenantEvent(tenant, "TENANT_CREATED");
-        return TenantResponse.from(tenant);
+        return toResponse(tenant);
     }
 
     @Transactional(readOnly = true)
     public List<TenantResponse> listAll() {
-        return tenantRepository.findAll().stream().map(TenantResponse::from).toList();
+        return tenantRepository.findAll().stream().map(this::toResponse).toList();
     }
 
-    private void invalidateCache(UUID tenantId) {
-        redisTemplate.delete(CACHE_KEY + tenantId);
+    private void invalidateCache(Tenant tenant, String previousDomain) {
+        // A tela de login lê a marca pelo domínio ou pelo slug, cada um com sua cópia
+        redisTemplate.delete(List.of(
+                CACHE_KEY + tenant.getId(),
+                CACHE_KEY + "slug:" + tenant.getSlug(),
+                CACHE_KEY + "domain:" + previousDomain,
+                CACHE_KEY + "domain:" + tenant.getDomain()));
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static void requireImage(String logo) {
+        if (logo.isBlank() || logo.length() <= MAX_LOGO_LENGTH && LOGO.matcher(logo).lookingAt()) return;
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O logo precisa ser uma imagem de até 200 KB ou um endereço https://");
     }
 
     private void cacheResponse(String key, TenantResponse response) {
@@ -155,7 +182,7 @@ public class TenantService {
     private void publishTenantEvent(Tenant tenant, String eventType) {
         eventPublisher.publish("organization.events", eventType, Map.of(
                 "orgId", tenant.getId().toString(),
-                "slug", tenant.getSlug()));
+                "name", tenant.getName()));
     }
 
     private int defaultMaxCameras(TenantPlan plan) {
@@ -165,5 +192,10 @@ public class TenantService {
             case PRO -> 50;
             case ENTERPRISE -> 500;
         };
+    }
+
+    private TenantResponse toResponse(Tenant tenant) {
+        int plan = tenant.getRetentionDays();
+        return TenantResponse.from(tenant, maxRetentionDays > 0 ? Math.min(plan, maxRetentionDays) : plan);
     }
 }

@@ -1,57 +1,70 @@
 // @path frontend/src/lib/hooks/useAlerts.ts
 // @owner frontend
-// @responsibility Hook de alertas — lista REST + WebSocket STOMP em tempo real
-// @see docs/API_CONTRACTS.md#alerts-list | docs/API_CONTRACTS.md#ws-alerts
-'use client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+// @responsibility Alertas: lista, pendências, reconhecimento e chegada em tempo real
+import { useEffect, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Client } from '@stomp/stompjs';
+import SockJS from 'sockjs-client';
 import { alertsApi } from '@/lib/api/alerts';
+import { apiErrorMessage } from '@/lib/api/client';
+import { toast } from '@/stores/toast.store';
+import type { Alert, AlertStatus } from '@/types';
 
-export function useAlerts(params?: { acknowledged?: boolean }) {
+export function useAlerts(status: AlertStatus | undefined, page: number, size = 20) {
   return useQuery({
-    queryKey: ['alerts', params],
-    queryFn: () => alertsApi.list(params).then((r) => r.data),
-    staleTime: 15_000,
+    queryKey: ['alerts', status ?? 'ALL', page, size],
+    queryFn: () => alertsApi.list({ status, page, size }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
   });
 }
 
-export function useAcknowledgeAlert() {
+export const usePendingAlerts = () => useAlerts('TRIGGERED', 0, 5);
+
+export function useAcknowledge() {
   const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => alertsApi.acknowledge(id).then((r) => r.data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['alerts'] });
-    },
-  });
+  const options = {
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['alerts'] }),
+    onError: (error: unknown) => toast('error', apiErrorMessage(error, 'Não foi possível reconhecer o alerta.')),
+  };
+  return {
+    one: useMutation({ mutationFn: alertsApi.acknowledge, ...options }),
+    all: useMutation({ mutationFn: alertsApi.acknowledgeAll, ...options }),
+  };
 }
 
-// Hook para receber alertas em tempo real via WebSocket STOMP
-// @see docs/API_CONTRACTS.md#ws-alerts
-export function useAlertWebSocket(orgId: string, onAlert: (alert: unknown) => void) {
-  const wsUrl = process.env.NEXT_PUBLIC_WS_URL ?? 'ws://localhost:8000/ws';
-  const clientRef = useRef<Client | null>(null);
+/** Escuta os alertas da organização. Devolve se a conexão está de pé. */
+export function useAlertStream(orgId: string | undefined): boolean {
+  const queryClient = useQueryClient();
+  const [connected, setConnected] = useState(false);
 
   useEffect(() => {
     if (!orgId) return;
-
-    const token = sessionStorage.getItem('access_token');
+    // SockJS só aceita http:// ou https://
+    const url = (process.env.NEXT_PUBLIC_WS_URL ?? 'http://localhost:8000/ws').replace(/^ws/, 'http');
     const client = new Client({
-      brokerURL: `${wsUrl}/alerts?token=${token}`,
+      webSocketFactory: () => new SockJS(url),
+      // Lido a cada conexão: o token muda quando a sessão é renovada
+      beforeConnect: () => {
+        client.connectHeaders = { Authorization: `Bearer ${sessionStorage.getItem('access_token') ?? ''}` };
+      },
       reconnectDelay: 5000,
       onConnect: () => {
-        client.subscribe(`/topic/org/${orgId}/alerts`, (message) => {
-          onAlert(JSON.parse(message.body));
+        setConnected(true);
+        client.subscribe(`/topic/org/${orgId}/alerts`, ({ body }) => {
+          const alert: Alert = JSON.parse(body);
+          if (alert.type === 'CAMERA_ONLINE') toast('success', alert.message);
+          else toast('alert', alert.message, '/alerts');
+          ['alerts', 'cameras', 'health'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
         });
       },
+      onWebSocketClose: () => setConnected(false),
     });
-
     client.activate();
-    clientRef.current = client;
-
     return () => {
       client.deactivate();
     };
-  }, [orgId, onAlert, wsUrl]);
+  }, [orgId, queryClient]);
+
+  return connected;
 }

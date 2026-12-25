@@ -20,4 +20,8 @@ public interface UserMembershipRepository extends JpaRepository<UserMembership, 
 
     @Query("SELECT m FROM UserMembership m WHERE m.orgId = :orgId AND m.active = true")
     List<UserMembership> findActiveByOrgId(UUID orgId);
+
+    /** Inclui quem já foi removido: o banco só aceita um vínculo por pessoa e organização. */
+    @Query("SELECT m FROM UserMembership m WHERE m.user.id = :userId AND m.orgId = :orgId")
+    Optional<UserMembership> findAnyByUserIdAndOrgId(UUID userId, UUID orgId);
 }

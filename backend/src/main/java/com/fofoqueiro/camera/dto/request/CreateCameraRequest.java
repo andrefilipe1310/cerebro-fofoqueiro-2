@@ -13,5 +13,6 @@ public record CreateCameraRequest(
         @JsonProperty("location_id") UUID locationId,
         BigDecimal lat,
         BigDecimal lng,
-        @JsonProperty("ptz_enabled") boolean ptzEnabled
+        @JsonProperty("ptz_enabled") boolean ptzEnabled,
+        @JsonProperty("recording_enabled") Boolean recordingEnabled
 ) {}

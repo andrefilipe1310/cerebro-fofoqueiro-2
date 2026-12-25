@@ -18,9 +18,9 @@ public record TenantResponse(
         @JsonProperty("retention_days") int retentionDays,
         String status
 ) {
-    public static TenantResponse from(Tenant t) {
+    public static TenantResponse from(Tenant t, int retentionDays) {
         return new TenantResponse(t.getId(), t.getSlug(), t.getName(), t.getDomain(),
                 t.getPlan().name(), t.getLogoUrl(), t.getCssOverride(),
-                t.getMaxCameras(), t.getMaxUsers(), t.getRetentionDays(), t.getStatus().name());
+                t.getMaxCameras(), t.getMaxUsers(), retentionDays, t.getStatus().name());
     }
 }

@@ -19,10 +19,6 @@ public interface RecordingRepository extends JpaRepository<Recording, UUID> {
            nativeQuery = true)
     Page<Recording> findByOrgId(UUID orgId, Pageable pageable);
 
-    @Query(value = "SELECT * FROM recordings.recordings WHERE camera_id = :cameraId AND org_id = :orgId AND started_at >= :from AND (ended_at IS NULL OR ended_at <= :to) ORDER BY started_at",
-           nativeQuery = true)
-    List<Recording> findTimeline(UUID cameraId, UUID orgId, OffsetDateTime from, OffsetDateTime to);
-
     @Query(value = "SELECT * FROM recordings.recordings WHERE org_id = :orgId AND ended_at IS NOT NULL AND ended_at < :cutoff",
            nativeQuery = true)
     List<Recording> findExpiredRecordings(UUID orgId, OffsetDateTime cutoff);

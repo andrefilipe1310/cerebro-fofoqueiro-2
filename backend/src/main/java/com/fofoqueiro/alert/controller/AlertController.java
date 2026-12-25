@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -26,6 +27,12 @@ public class AlertController {
             @RequestParam(required = false) AlertStatus status,
             Pageable pageable) {
         return ResponseEntity.ok(alertService.findByOrg(OrgContext.get(), status, pageable));
+    }
+
+    @PatchMapping("/acknowledge-all")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    public ResponseEntity<Map<String, Integer>> acknowledgeAll(@AuthenticationPrincipal String userId) {
+        return ResponseEntity.ok(Map.of("acknowledged", alertService.acknowledgeAll(UUID.fromString(userId), OrgContext.get())));
     }
 
     @PatchMapping("/{id}/acknowledge")

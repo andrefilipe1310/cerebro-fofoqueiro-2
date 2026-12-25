@@ -1,5 +1,6 @@
 package com.fofoqueiro.auth.controller;
 
+import com.fofoqueiro.auth.dto.request.ChangeRoleRequest;
 import com.fofoqueiro.auth.dto.request.CreateUserRequest;
 import com.fofoqueiro.auth.dto.response.UserResponse;
 import com.fofoqueiro.shared.security.OrgContext;
@@ -32,6 +33,12 @@ public class UserController {
     public ResponseEntity<UserResponse> createUser(@Valid @RequestBody CreateUserRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(userManagementService.createUser(OrgContext.get(), req));
+    }
+
+    @PutMapping("/{userId}/role")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UserResponse> changeRole(@PathVariable UUID userId, @Valid @RequestBody ChangeRoleRequest req) {
+        return ResponseEntity.ok(userManagementService.changeRole(OrgContext.get(), userId, req.role()));
     }
 
     @DeleteMapping("/{userId}")

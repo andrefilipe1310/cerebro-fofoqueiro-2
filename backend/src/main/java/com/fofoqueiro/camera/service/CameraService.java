@@ -11,17 +11,22 @@ import com.fofoqueiro.camera.dto.response.TestConnectionResponse;
 import com.fofoqueiro.camera.repository.CameraRepository;
 import com.fofoqueiro.camera.repository.LocationRepository;
 import com.fofoqueiro.shared.event.DomainEventPublisher;
+import com.fofoqueiro.shared.event.ViewAudit;
+import com.fofoqueiro.tenant.dto.response.TenantResponse;
+import com.fofoqueiro.tenant.service.TenantService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -35,6 +40,8 @@ public class CameraService {
     private final LocationRepository locationRepository;
     private final MediaMtxSyncService mediaMtxSyncService;
     private final RtspProbe rtspProbe;
+    private final TenantService tenantService;
+    private final ViewAudit viewAudit;
 
     @Value("${mediamtx.public-url:http://localhost:8889}")
     private String mediamtxPublicUrl;
@@ -57,6 +64,7 @@ public class CameraService {
 
     @Transactional
     public CameraResponse create(UUID orgId, CreateCameraRequest req) {
+        requireRoomInPlan(orgId);
         requireOwnLocation(orgId, req.locationId());
         Camera camera = Camera.builder()
                 .orgId(orgId)
@@ -67,6 +75,7 @@ public class CameraService {
                 .lat(req.lat())
                 .lng(req.lng())
                 .ptzEnabled(req.ptzEnabled())
+                .recordingEnabled(req.recordingEnabled() == null || req.recordingEnabled())
                 .status(CameraStatus.UNKNOWN)
                 .build();
 
@@ -85,20 +94,25 @@ public class CameraService {
 
         requireOwnLocation(orgId, req.locationId());
         if (req.name() != null) camera.setName(req.name());
-        if (req.locationId() != null) camera.setLocationId(req.locationId());
-        if (req.lat() != null) camera.setLat(req.lat());
-        if (req.lng() != null) camera.setLng(req.lng());
-        boolean rtspChanged = false;
+        camera.setLocationId(req.locationId());
+        camera.setLat(req.lat());
+        camera.setLng(req.lng());
+        boolean mediaChanged = false;
         if (req.rtspUrl() != null && !req.rtspUrl().isBlank()) {
             camera.setRtspUrlEncrypted(encryptAddress(req.rtspUrl()));
             camera.setStreamToken(null);
-            rtspChanged = true;
+            mediaChanged = true;
+        }
+        if (req.recordingEnabled() != null && req.recordingEnabled() != camera.isRecordingEnabled()) {
+            camera.setRecordingEnabled(req.recordingEnabled());
+            mediaChanged = true;
         }
         if (req.ptzEnabled() != null) camera.setPtzEnabled(req.ptzEnabled());
 
         cameraRepository.save(camera);
 
-        if (rtspChanged) mediaMtxSyncService.register(camera);
+        publishCameraEvent(camera, "CAMERA_UPDATED");
+        if (mediaChanged) mediaMtxSyncService.register(camera);
 
         return CameraResponse.from(camera);
     }
@@ -119,16 +133,9 @@ public class CameraService {
         Camera camera = cameraRepository.findByOrgIdAndId(orgId, cameraId)
                 .orElseThrow(() -> new EntityNotFoundException("Câmera não encontrada"));
 
-        if (camera.getStreamToken() == null || camera.getStreamTokenExpiresAt() == null
-                || camera.getStreamTokenExpiresAt().isBefore(OffsetDateTime.now())) {
-            String token = UUID.randomUUID().toString().replace("-", "");
-            camera.setStreamToken(token);
-            camera.setStreamTokenExpiresAt(OffsetDateTime.now().plusHours(1));
-            cameraRepository.save(camera);
-        }
-
         String path = camera.mediaPath();
-        String token = camera.getStreamToken();
+        String token = streamToken(camera);
+        viewAudit.record("camera.events", "CAMERA_VIEWED", camera.getId(), eventPayload(camera));
 
         return new StreamUrlResponse(
                 String.format("%s/%s/whep?token=%s", mediamtxPublicUrl, path, token),
@@ -136,6 +143,37 @@ public class CameraService {
                 null,
                 camera.getStreamTokenExpiresAt()
         );
+    }
+
+    /** O que é preciso para pedir as gravações de uma câmera ao MediaMTX. */
+    public record MediaAccess(UUID cameraId, String cameraName, String path, String token, OffsetDateTime expiresAt) {}
+
+    @Transactional
+    public MediaAccess mediaAccess(UUID orgId, UUID cameraId) {
+        return cameraRepository.findByOrgIdAndId(orgId, cameraId)
+                .map(this::mediaAccess)
+                .orElseThrow(() -> new EntityNotFoundException("Câmera não encontrada"));
+    }
+
+    @Transactional
+    public List<MediaAccess> mediaAccessOfAll(UUID orgId) {
+        return cameraRepository.findActiveByOrgId(orgId, Pageable.unpaged()).map(this::mediaAccess).toList();
+    }
+
+    private MediaAccess mediaAccess(Camera camera) {
+        String token = streamToken(camera);
+        return new MediaAccess(camera.getId(), camera.getName(), camera.mediaPath(), token, camera.getStreamTokenExpiresAt());
+    }
+
+    /** Renova um pouco antes de vencer, para não entregar um endereço que morre em seguida. */
+    private String streamToken(Camera camera) {
+        if (camera.getStreamToken() == null || camera.getStreamTokenExpiresAt() == null
+                || camera.getStreamTokenExpiresAt().isBefore(OffsetDateTime.now().plusMinutes(5))) {
+            camera.setStreamToken(UUID.randomUUID().toString().replace("-", ""));
+            camera.setStreamTokenExpiresAt(OffsetDateTime.now().plusHours(1));
+            cameraRepository.save(camera);
+        }
+        return camera.getStreamToken();
     }
 
     public TestConnectionResponse testConnection(String rtspUrl) {
@@ -167,11 +205,23 @@ public class CameraService {
         }
     }
 
+    private void requireRoomInPlan(UUID orgId) {
+        TenantResponse org = tenantService.findById(orgId);
+        if (cameraRepository.countActiveByOrgId(orgId) >= org.maxCameras()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "O plano " + org.plan() + " permite até " + org.maxCameras() + " câmeras, e todas já estão em uso");
+        }
+    }
+
     private void publishCameraEvent(Camera camera, String eventType) {
-        eventPublisher.publish("camera.events", eventType, Map.of(
+        eventPublisher.publish("camera.events", eventType, eventPayload(camera));
+    }
+
+    private static Map<String, Object> eventPayload(Camera camera) {
+        return Map.of(
                 "cameraId", camera.getId().toString(),
                 "orgId", camera.getOrgId().toString(),
                 "name", camera.getName(),
-                "status", camera.getStatus().name()));
+                "status", camera.getStatus().name());
     }
 }

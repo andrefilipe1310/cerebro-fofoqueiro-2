@@ -55,6 +55,10 @@ public class Alert {
     @Column(name = "resolved_at")
     private OffsetDateTime resolvedAt;
 
+    /** Quando os administradores foram avisados por e-mail. */
+    @Column(name = "notified_at")
+    private OffsetDateTime notifiedAt;
+
     @Column(name = "kafka_event_id", unique = true)
     private String sourceEventId;
 }

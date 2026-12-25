@@ -1,6 +1,6 @@
 // @path backend/src/main/java/com/fofoqueiro/recording/event/MediaRecordingHandler.java
 // @owner backend/recording
-// @responsibility Registra gravações concluídas (nenhum módulo publica recording.events ainda)
+// @responsibility Registra trechos arquivados no R2 (o envio ao R2 ainda não existe, então ninguém publica SEGMENT_STORED)
 // @see docs/ARCHITECTURE.md#fluxo-gravacao
 package com.fofoqueiro.recording.event;
 
@@ -25,6 +25,6 @@ public class MediaRecordingHandler implements DomainEventHandler {
 
     @Override
     public void handle(DomainEvent event) {
-        recordingService.registerRecording(event.payload());
+        if ("SEGMENT_STORED".equals(event.type())) recordingService.registerRecording(event.payload());
     }
 }

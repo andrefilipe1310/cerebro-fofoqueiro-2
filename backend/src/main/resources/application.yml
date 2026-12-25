@@ -86,7 +86,12 @@ mediamtx:
   api-url: ${MEDIAMTX_API_URL:http://mediamtx:9997}
   public-url: ${MEDIAMTX_PUBLIC_URL:http://localhost:8889}
   hls-url: ${MEDIAMTX_HLS_URL:http://localhost:8888}
+  playback-api-url: ${MEDIAMTX_PLAYBACK_API_URL:http://mediamtx:9996}
+  playback-url: ${MEDIAMTX_PLAYBACK_URL:http://localhost:9996}
   resync-interval-ms: 30000
+
+recording:
+  max-retention-days: ${RECORDING_MAX_RETENTION_DAYS:0}   # 0 = só o limite do plano
 
 chms:
   polling-interval-ms: ${CHMS_POLLING_INTERVAL_MS:30000}

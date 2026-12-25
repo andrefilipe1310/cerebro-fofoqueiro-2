@@ -27,7 +27,7 @@ public class AlertService {
 
     @Transactional
     public AlertResponse create(UUID cameraId, UUID orgId, AlertType type,
-                                String message, AlertSeverity severity, String sourceEventId) {
+                                String message, AlertSeverity severity, AlertStatus status, String sourceEventId) {
         if (alertRepository.findBySourceEventId(sourceEventId).isPresent()) {
             return null;
         }
@@ -37,7 +37,8 @@ public class AlertService {
                 .type(type)
                 .message(message)
                 .severity(severity)
-                .status(AlertStatus.TRIGGERED)
+                .status(status)
+                .resolvedAt(status == AlertStatus.RESOLVED ? OffsetDateTime.now() : null)
                 .sourceEventId(sourceEventId)
                 .build();
         alert = alertRepository.save(alert);
@@ -54,6 +55,18 @@ public class AlertService {
         alert.setAcknowledgedBy(userId);
         alert.setAcknowledgedAt(OffsetDateTime.now());
         return AlertResponse.from(alertRepository.save(alert));
+    }
+
+    /** Reconhece tudo o que está pendente e devolve quantos eram. */
+    @Transactional
+    public int acknowledgeAll(UUID userId, UUID orgId) {
+        return alertRepository.acknowledgeAll(orgId, userId);
+    }
+
+    /** A câmera voltou: o alerta de queda deixa de ser pendência sem ninguém precisar clicar. */
+    @Transactional
+    public void resolveOffline(UUID cameraId) {
+        alertRepository.resolveOffline(cameraId);
     }
 
     @Transactional(readOnly = true)

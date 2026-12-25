@@ -5,8 +5,11 @@
 package com.fofoqueiro.alert.event;
 
 import com.fofoqueiro.alert.domain.enums.AlertSeverity;
+import com.fofoqueiro.alert.domain.enums.AlertStatus;
 import com.fofoqueiro.alert.domain.enums.AlertType;
 import com.fofoqueiro.alert.service.AlertService;
+import com.fofoqueiro.camera.domain.entity.Camera;
+import com.fofoqueiro.camera.repository.CameraRepository;
 import com.fofoqueiro.shared.event.DomainEvent;
 import com.fofoqueiro.shared.event.DomainEventHandler;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +25,7 @@ import java.util.UUID;
 public class HealthEventHandler implements DomainEventHandler {
 
     private final AlertService alertService;
+    private final CameraRepository cameraRepository;
 
     @Override
     public Set<String> topics() {
@@ -36,10 +40,18 @@ public class HealthEventHandler implements DomainEventHandler {
 
         switch (event.type()) {
             case "WENT_OFFLINE" -> alertService.create(cameraId, orgId, AlertType.CAMERA_OFFLINE,
-                    "Camera " + cameraId + " went offline", AlertSeverity.CRITICAL, eventId);
-            case "CAME_ONLINE" -> alertService.create(cameraId, orgId, AlertType.CAMERA_ONLINE,
-                    "Camera " + cameraId + " came back online", AlertSeverity.INFO, eventId);
+                    cameraName(cameraId) + " saiu do ar", AlertSeverity.CRITICAL, AlertStatus.TRIGGERED, eventId);
+            case "CAME_ONLINE" -> {
+                alertService.resolveOffline(cameraId);
+                // Voltar ao ar é um registro, não uma pendência
+                alertService.create(cameraId, orgId, AlertType.CAMERA_ONLINE,
+                        cameraName(cameraId) + " está no ar", AlertSeverity.INFO, AlertStatus.RESOLVED, eventId);
+            }
             default -> log.debug("Evento de saúde ignorado: {}", event.type());
         }
+    }
+
+    private String cameraName(UUID cameraId) {
+        return cameraRepository.findById(cameraId).map(Camera::getName).orElse("Câmera sem cadastro");
     }
 }

@@ -8,6 +8,9 @@ const nextConfig = {
   // standalone apenas no Docker — cria symlinks que o Windows bloqueia sem Developer Mode
   ...(process.env.NEXT_BUILD_STANDALONE === 'true' ? { output: 'standalone' } : {}),
   reactStrictMode: true,
+  async redirects() {
+    return [{ source: '/', destination: '/overview', permanent: false }];
+  },
   images: {
     remotePatterns: [
       {

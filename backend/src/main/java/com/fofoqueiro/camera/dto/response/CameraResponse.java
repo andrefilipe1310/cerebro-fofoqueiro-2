@@ -14,6 +14,7 @@ public record CameraResponse(
         String name,
         String status,
         @JsonProperty("ptz_enabled") boolean ptzEnabled,
+        @JsonProperty("recording_enabled") boolean recordingEnabled,
         BigDecimal lat,
         BigDecimal lng,
         @JsonProperty("created_at") OffsetDateTime createdAt
@@ -21,7 +22,7 @@ public record CameraResponse(
     public static CameraResponse from(Camera c) {
         return new CameraResponse(
                 c.getId(), c.getOrgId(), c.getLocationId(), c.getName(),
-                c.getStatus().name(), c.isPtzEnabled(), c.getLat(), c.getLng(), c.getCreatedAt()
+                c.getStatus().name(), c.isPtzEnabled(), c.isRecordingEnabled(), c.getLat(), c.getLng(), c.getCreatedAt()
         );
     }
 }

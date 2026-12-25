@@ -1,6 +1,6 @@
 /* @path frontend/src/app/globals.css */
 /* @owner frontend */
-/* @responsibility Variáveis CSS base do sistema de design — sobrescrevíveis pelo white-label */
+/* @responsibility Cores e estilos base. A cor principal é trocada pela marca do revendedor */
 /* @see docs/MULTI_TENANCY.md#white-label */
 
 @tailwind base;
@@ -9,34 +9,88 @@
 
 @layer base {
   :root {
-    --background: 228 23% 5%;
-    --foreground: 40 40% 87%;
-    --card: 228 20% 13%;
-    --card-foreground: 40 40% 87%;
-    --popover: 228 20% 13%;
-    --popover-foreground: 40 40% 87%;
+    --background: 225 16% 6.5%;
+    --card: 225 13% 10%;
+    --raised: 225 11% 14%;
+    --border: 225 10% 20%;
+    --input: 225 10% 28%;
+    --foreground: 40 22% 92%;
+    --muted-foreground: 225 9% 66%;
+
     --primary: 36 82% 52%;
-    --primary-foreground: 228 23% 5%;
-    --secondary: 228 19% 20%;
-    --secondary-foreground: 40 40% 87%;
-    --muted: 228 19% 20%;
-    --muted-foreground: 40 20% 60%;
-    --accent: 228 19% 20%;
-    --accent-foreground: 36 82% 52%;
-    --destructive: 0 75% 56%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 228 19% 20%;
-    --input: 228 19% 20%;
-    --ring: 36 82% 52%;
+    --primary-foreground: 225 30% 7%;
+    --primary-text: 36 82% 62%;
+
+    /* Estados: nunca usados como enfeite */
+    --success: 152 52% 52%;
+    --danger: 4 82% 67%;
+    --danger-solid: 4 66% 47%;
+
     --radius: 0.5rem;
   }
-}
 
-@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
   * {
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  button, a, input, select, summary, [tabindex] {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+    touch-action: manipulation;
+  }
+  select option {
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+  }
+}
+
+@layer utilities {
+  /* Trecho sem gravação */
+  .bg-gap {
+    background-image: repeating-linear-gradient(-45deg, hsl(var(--input) / 0.55) 0 1px, transparent 1px 5px);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@keyframes aparecer {
+  from { position: absolute; visibility: hidden; }
+}
+
+/* Mapa: as imagens do OpenStreetMap são claras; o filtro as deixa no tom do resto do sistema */
+.leaflet-container {
+  background: hsl(var(--card));
+  font: inherit;
+  /* Mantém os controles do mapa abaixo de menus e janelas */
+  isolation: isolate;
+}
+.leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.88) saturate(0.4);
+}
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip,
+.leaflet-container .leaflet-bar a {
+  background: hsl(var(--raised));
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--border));
+}
+.leaflet-container .leaflet-control-attribution {
+  background: hsl(var(--background) / 0.8);
+  color: hsl(var(--muted-foreground));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

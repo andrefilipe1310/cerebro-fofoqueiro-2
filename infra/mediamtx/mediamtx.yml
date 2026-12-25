@@ -23,7 +23,11 @@ authHTTPExclude:
 webrtc: yes
 webrtcAddress: :8889
 webrtcLocalUDPAddress: 0.0.0.0:8189
+# Plano B por TCP: o Docker Desktop e muitas redes corporativas não entregam UDP
+webrtcLocalTCPAddress: 0.0.0.0:8189
 webrtcIPsFromInterfaces: yes
+# Endereço que o navegador usa para chegar ao vídeo. No Docker vem de MTX_WEBRTCADDITIONALHOSTS
+webrtcAdditionalHosts: [localhost]
 webrtcICEServers2:
   - url: stun:stun.l.google.com:19302
   # Em produção, adicionar TURN server para redes corporativas restritas:
@@ -31,11 +35,10 @@ webrtcICEServers2:
   #   username: ${TURN_USERNAME}
   #   password: ${TURN_CREDENTIAL}
 
-# HLS para playback de timeline — segmentos de 6s
-# @see docs/MEDIA_PIPELINE.md#gravacao-continua
+# HLS: usado quando o navegador ou a rede não aceitam WebRTC. O atraso é de alguns segmentos
 hls: yes
 hlsAddress: :8888
-hlsSegmentDuration: 6s
+hlsSegmentDuration: 1s
 hlsSegmentCount: 7   # mínimo aceito pela variante lowLatency (padrão)
 hlsAllowOrigins: ["*"]
 
@@ -43,13 +46,19 @@ hlsAllowOrigins: ["*"]
 rtsp: yes
 rtspAddress: :8554
 
-# Gravação contínua para segmentação HLS
-# @see docs/ARCHITECTURE.md#fluxo-gravacao
+# Servidor de gravações: lista os trechos gravados e entrega o vídeo de um horário
+# @see docs/MEDIA_PIPELINE.md#gravacao-continua
+playback: yes
+playbackAddress: :9996
+
+# Gravação contínua em disco. O backend define por câmera se grava e por quanto tempo guarda
 pathDefaults:
   record: yes
   recordPath: /tmp/recordings/%path/%Y-%m-%d_%H-%M-%S-%f
   recordFormat: fmp4
-  recordSegmentDuration: 60s
+  recordSegmentDuration: 10m
+  # Vale para vídeos sem câmera cadastrada, como o das câmeras excluídas
+  recordDeleteAfter: 1d
 
 # Paths por câmera: org_{org_id}/camera_{camera_id}/{quality}
 # Ex: org_abc123/camera_xyz789/main

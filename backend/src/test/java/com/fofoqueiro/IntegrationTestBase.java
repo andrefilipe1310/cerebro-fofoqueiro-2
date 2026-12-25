@@ -37,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "encryption.key=dGVzdC1lbmNyeXB0aW9uLWtleS0zMmJ5dGVzLWhlcmU=",
         "mediamtx.api-url=http://localhost:1",
+        "mediamtx.playback-api-url=http://localhost:1",
         "r2.endpoint=http://localhost:9000",
         "r2.access-key=test",
         "r2.secret-key=test",
@@ -44,7 +45,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         // O teste dispara a entrega e o polling na hora certa
         "events.dispatch-interval-ms=3600000",
         "chms.polling-interval-ms=3600000",
-        "mediamtx.resync-interval-ms=3600000"
+        "mediamtx.resync-interval-ms=3600000",
+        "recording.confidence-initial-delay-ms=3600000",
+        "notification.offline-interval-ms=3600000",
+        "notification.offline-grace-minutes=0"
 })
 @AutoConfigureMockMvc
 @Import(IntegrationTestBase.FailingHandlerConfig.class)

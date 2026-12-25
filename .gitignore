@@ -34,6 +34,7 @@ frontend/node_modules/
 frontend/.next/
 frontend/out/
 frontend/.cache/
+frontend/*.tsbuildinfo
 frontend/*.log
 
 # Docker
@@ -51,4 +52,4 @@ coverage/
 # Temporários
 tmp/
 temp/
-recordings/
+/recordings/
