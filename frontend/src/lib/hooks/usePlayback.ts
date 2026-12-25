@@ -11,10 +11,27 @@ const CHUNK_SECONDS = 600;
 /** Pedir um resto de gravação menor que isto volta vazio. */
 const MIN_CHUNK_SECONDS = 1;
 
+const NO_SERVER = 'O servidor de gravações não respondeu.';
+
 export type PlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
 
 export function segmentAt(segments: Segment[], time: number) {
   return segments.find((s) => Date.parse(s.end) - time > MIN_CHUNK_SECONDS * 1000);
+}
+
+/** O <video> dá o mesmo erro para formato desconhecido, arquivo apagado e servidor fora do ar. */
+async function whyItFailed(url: string): Promise<string> {
+  const abort = new AbortController();
+  try {
+    const response = await fetch(url, { signal: abort.signal });
+    return response.ok
+      ? 'Este navegador não reproduz o formato da gravação. Configure a câmera para H.264.'
+      : 'Este trecho não está mais no servidor. Escolha outro horário.';
+  } catch {
+    return NO_SERVER;
+  } finally {
+    abort.abort();
+  }
 }
 
 export function usePlayback(videoRef: RefObject<HTMLVideoElement>, cameraId: string | undefined, segments: Segment[]) {
@@ -45,8 +62,9 @@ export function usePlayback(videoRef: RefObject<HTMLVideoElement>, cameraId: str
       const seconds = Math.min(CHUNK_SECONDS, Math.ceil((Date.parse(segment.end) - start) / 1000));
       setPosition(start);
       setStatus('loading');
+      let url = '';
       try {
-        const url = await recordingsApi.playUrl(cameraId, new Date(start), seconds);
+        url = await recordingsApi.playUrl(cameraId, new Date(start), seconds);
         if (current !== request.current) return;
         chunkStart.current = start;
         video.src = url;
@@ -54,11 +72,9 @@ export function usePlayback(videoRef: RefObject<HTMLVideoElement>, cameraId: str
         await video.play();
       } catch (error) {
         if (current !== request.current || (error instanceof DOMException && error.name === 'AbortError')) return;
-        setMessage(
-          error instanceof DOMException
-            ? 'Este navegador não reproduz o formato da gravação. Configure a câmera para H.264.'
-            : apiErrorMessage(error, 'O servidor de gravações não respondeu.')
-        );
+        const reason = error instanceof DOMException ? await whyItFailed(url) : apiErrorMessage(error, NO_SERVER);
+        if (current !== request.current) return;
+        setMessage(reason);
         setStatus('error');
       }
     },

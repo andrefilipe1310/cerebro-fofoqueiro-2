@@ -20,6 +20,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.net.URI;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -54,6 +55,8 @@ public class MediaMtxPlaybackClient {
         for (JsonNode item : body) {
             OffsetDateTime start = OffsetDateTime.parse(item.get("start").asText());
             OffsetDateTime end = start.plus(Duration.ofMillis((long) (item.get("duration").asDouble() * 1000)));
+            // O navegador só conta milissegundos: truncado, o início cairia antes do trecho e o MediaMTX não acharia nada
+            start = start.truncatedTo(ChronoUnit.MILLIS).plus(1, ChronoUnit.MILLIS);
             if (start.isBefore(from)) start = from;
             if (end.isAfter(to)) end = to;
             if (start.isBefore(end)) segments.add(new Segment(start, end));

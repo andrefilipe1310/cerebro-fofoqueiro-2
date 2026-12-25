@@ -22,7 +22,7 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/70" />
         <Dialog.Content
           {...(description ? {} : { 'aria-describedby': undefined })}
-          className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-xl border bg-card p-6 pb-safe sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
+          className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-xl border bg-card p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
         >
           <div className="mb-5 flex items-start justify-between gap-4">
             <div className="min-w-0">
@@ -33,7 +33,7 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
               <Button variant="ghost" icon small aria-label="Fechar" className="-mr-2 -mt-1"><X aria-hidden className="h-4 w-4" /></Button>
             </Dialog.Close>
           </div>
-          <div className="pb-6 sm:pb-0">{children}</div>
+          {children}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

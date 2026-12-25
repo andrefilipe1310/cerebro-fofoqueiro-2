@@ -11,7 +11,7 @@ import {
 import { Button, Spinner } from '@/components/ui/Button';
 import { Brand } from '@/components/ui/Logo';
 import { Modal } from '@/components/ui/Modal';
-import { LoadError } from '@/components/ui/Page';
+import { EmptyState, LoadError } from '@/components/ui/Page';
 import { useAlertStream, usePendingAlerts } from '@/lib/hooks/useAlerts';
 import { useLogout, useSession } from '@/lib/hooks/useSession';
 import { cn } from '@/lib/utils/cn';
@@ -63,6 +63,7 @@ function Shell({ user, org, children }: { user: User; org: Org; children: React.
 
   const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const manage = MANAGE.filter((item) => !item.adminOnly || user.role === 'ADMIN');
+  const forbidden = MANAGE.some((item) => isCurrent(item.href)) && !manage.some((item) => isCurrent(item.href));
   const badge = (href: string) => (href === '/alerts' ? pending : 0);
 
   const link = (item: NavItem) => (
@@ -74,7 +75,7 @@ function Shell({ user, org, children }: { user: User; org: Org; children: React.
         <p className="truncate font-medium" title={org.name}>{org.name}</p>
         <p className="truncate text-muted-foreground" title={user.email}>{user.email}</p>
       </div>
-      <Button variant="ghost" icon onClick={logout} aria-label="Sair" title="Sair"><LogOut aria-hidden className="h-4 w-4" /></Button>
+      <Button variant="ghost" icon onClick={() => logout()} aria-label="Sair" title="Sair"><LogOut aria-hidden className="h-4 w-4" /></Button>
     </div>
   );
 
@@ -100,7 +101,9 @@ function Shell({ user, org, children }: { user: User; org: Org; children: React.
 
       <main id="conteudo" tabIndex={-1} className="min-w-0 flex-1 focus-visible:ring-0">
         {!connected && <ConnectionNotice />}
-        <div className="mx-auto max-w-[110rem] p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8">{children}</div>
+        <div className="mx-auto max-w-[110rem] p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8">
+          {forbidden ? <EmptyState title="Só administradores entram aqui">Peça a um administrador da sua organização para mudar o seu acesso.</EmptyState> : children}
+        </div>
       </main>
 
       <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-card pb-safe lg:hidden">

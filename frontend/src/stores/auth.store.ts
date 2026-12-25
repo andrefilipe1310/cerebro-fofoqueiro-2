@@ -9,7 +9,6 @@ interface AuthStore {
   org: Org | null;
   setSession: (user: User, org: Org) => void;
   setOrg: (org: Org) => void;
-  clear: () => void;
 }
 
 export const useAuthStore = create<AuthStore>((set) => ({
@@ -17,7 +16,6 @@ export const useAuthStore = create<AuthStore>((set) => ({
   org: null,
   setSession: (user, org) => set({ user, org }),
   setOrg: (org) => set({ org }),
-  clear: () => set({ user: null, org: null }),
 }));
 
 /** O que o papel da pessoa permite. O backend aplica as mesmas regras; aqui só evita mostrar botão que falharia. */

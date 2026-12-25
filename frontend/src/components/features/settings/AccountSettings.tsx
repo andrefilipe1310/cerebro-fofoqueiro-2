@@ -71,11 +71,8 @@ function Password() {
   const [form, setForm] = useState({ current: '', next: '' });
   const change = useMutation({
     mutationFn: () => authApi.changePassword(form.current, form.next),
-    onSuccess: async () => {
-      // O servidor encerra todas as sessões, inclusive esta
-      await logout();
-      toast('success', 'Senha trocada. Entre com a nova.');
-    },
+    // O servidor encerra todas as sessões, inclusive esta
+    onSuccess: () => logout('senha'),
   });
 
   return (
@@ -86,7 +83,7 @@ function Password() {
         <PasswordField label="Senha atual" autoComplete="current-password" required value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} />
         <PasswordField label="Nova senha" autoComplete="new-password" minLength={8} required hint="Pelo menos 8 caracteres." value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} />
         {change.isError && <p role="alert" className="text-sm text-danger">{apiErrorMessage(change.error, 'Não foi possível trocar a senha.')}</p>}
-        <Button type="submit" loading={change.isPending}>Trocar senha</Button>
+        <Button type="submit" loading={change.isPending || change.isSuccess}>Trocar senha</Button>
       </form>
     </section>
   );

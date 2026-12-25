@@ -80,7 +80,7 @@ webrtcICEServers:
 # Configuração HLS
 hls: yes
 hlsAddress: :8888
-hlsSegmentDuration: 2s      # segmentos de 2s para low-latency HLS
+hlsSegmentDuration: 1s      # segmentos de 1s
 hlsSegmentMaxSize: 50MB
 hlsAllowOrigin: "*"
 
@@ -90,7 +90,7 @@ pathDefaults:
   record: yes
   recordPath: /tmp/recordings/%path/%Y-%m-%d_%H-%M-%S-%f
   recordFormat: fmp4
-  recordSegmentDuration: 60s  # segmentos de 1 min (FFmpeg reagrupa para HLS)
+  recordSegmentDuration: 10m
 
   # Source: câmera publica, nós consumimos
   sourceOnDemand: yes
@@ -189,63 +189,14 @@ async function loadCameraStream(cameraId: string) {
 
 ## 5. Gravação Contínua {#gravacao-continua}
 
-### 5.1 Segmentação e Naming Convention no R2
+O MediaMTX grava cada câmera em disco, em arquivos fMP4 de 10 minutos, no volume `mediamtx_recordings`. O backend define por câmera se grava (`recording_enabled`) e por quanto tempo guarda: o menor valor entre `retention_days` do plano e `RECORDING_MAX_RETENTION_DAYS`. O próprio MediaMTX apaga o que venceu.
 
-```
-Cloudflare R2 bucket: {R2_BUCKET_NAME}
+**Espaço em disco:** uma câmera de 2 Mbps ocupa cerca de 21 GB por dia. O padrão do `docker-compose.yml` guarda 1 dia.
 
-Estrutura de paths:
-  {tenant_id}/
-    {camera_id}/
-      2026/
-        06/
-          04/
-            00/              ← hora UTC
-              seg_0001.ts    ← segmento HLS (6 segundos)
-              seg_0002.ts
-              seg_0003.ts
-              index.m3u8     ← playlist HLS da hora
-            01/
-              ...
-          04/
-            index.m3u8       ← playlist do dia (referencia as horas)
-      thumbs/
-        2026/06/04/00/
-          thumb_0001.jpg     ← thumbnail gerado a cada 30s
-```
+O servidor de gravações do MediaMTX (porta 9996) lista os trechos gravados e entrega o vídeo a partir de qualquer horário. O backend consulta a lista e assina o endereço; o navegador busca o vídeo direto. Rotas em [API_CONTRACTS](./API_CONTRACTS.md#cameras-timeline).
 
-### 5.2 Processo de Upload para R2
+**Ainda não existe:** envio para o R2. Se o disco do servidor se perder, as gravações se perdem com ele.
 
-```
-MediaMTX grava segmento em disco local (/tmp/recordings/...)
-        │ evento de segmento completado
-        ▼
-RecordingWorker (Spring @Scheduled ou consumer de fila)
-        │ lê o arquivo .ts
-        ├── Faz upload para R2 via SDK S3-compatible
-        │   key: {tenant_id}/{camera_id}/YYYY/MM/DD/HH/seg_{N}.ts
-        ├── Insere registro em recordings [ver DATA_MODEL.md#recordings]
-        │   com: camera_id, tenant_id, started_at, ended_at, r2_key, size_bytes
-        └── Deleta arquivo local após upload confirmado
-```
-
-### 5.3 Configuração FFmpeg para HLS
-
-```bash
-# Comando FFmpeg gerado pelo backend/MediaMTX para gravar e segmentar
-ffmpeg \
-  -i rtsp://... \                          # input: stream da câmera
-  -c:v copy \                              # sem reencoding (passa direto)
-  -c:a aac \                               # audio para AAC se necessário
-  -f hls \                                 # formato HLS
-  -hls_time 6 \                            # segmentos de 6 segundos
-  -hls_list_size 0 \                       # manter todos os segmentos na playlist
-  -hls_segment_filename "seg_%04d.ts" \    # naming
-  -hls_flags append_list+split_by_time \  # flags para gravação contínua
-  index.m3u8
-```
-
----
 
 ## 6. Geração de Thumbnails {#thumbnails}
 
@@ -329,24 +280,8 @@ Ver variável `MEDIAMTX_API_URL` em [ENV_CONFIG.md](./ENV_CONFIG.md).
 
 ## 8. Recording Confidence Score {#confidence-score}
 
-Mede a saúde da gravação. Calculado diariamente pelo CHMS:
+Porcentagem das últimas 24 horas que está mesmo gravada em disco, calculada a cada 10 minutos. Câmera cadastrada há menos de 24 horas conta a partir do cadastro. Com a gravação desligada, o valor é nulo.
 
-```
-Confidence Score = (tempo_gravado / tempo_esperado) × 100
-
-Onde:
-  tempo_esperado = 24 horas (ou período de monitoramento configurado)
-  tempo_gravado  = soma de duration_seconds de todos os recordings
-                   da câmera nas últimas 24h
-
-Exemplo:
-  Uma câmera gravou 23h de 24h esperadas → Score = 95.8%
-  Uma câmera ficou offline 4h → Score = 83.3%
-```
-
-Câmeras com `score < 90%` geram um `health_event` do tipo `LOW_CONFIDENCE`. Ver [DATA_MODEL.md#health_events](./DATA_MODEL.md#health_events).
-
----
 
 ## 9. Referências Cruzadas
 

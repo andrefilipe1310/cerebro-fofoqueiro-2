@@ -384,19 +384,8 @@ public class CameraController {
 ### 5.1 Frontend
 
 ```bash
-# ESLint + Prettier configurados via next/eslint
-npm run lint        # verificar
-npm run lint:fix    # corrigir automaticamente
-
-# Configuração (.eslintrc.json)
-{
-  "extends": ["next/core-web-vitals", "next/typescript"],
-  "rules": {
-    "@typescript-eslint/no-explicit-any": "error",
-    "react-hooks/rules-of-hooks": "error",
-    "react-hooks/exhaustive-deps": "warn"
-  }
-}
+npm run lint         # next/core-web-vitals
+npm run type-check   # TypeScript estrito
 ```
 
 ### 5.2 Backend

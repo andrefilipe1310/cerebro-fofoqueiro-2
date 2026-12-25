@@ -248,6 +248,12 @@ Liga o 2FA com o primeiro código correto.
 
 ---
 
+### POST /api/v1/auth/change-password {#auth-change-password}
+
+`{current_password, new_password}`. Encerra todas as sessões da pessoa.
+
+---
+
 ## 3. Câmeras {#camera-endpoints}
 
 ### GET /api/v1/cameras {#cameras-list}
@@ -416,93 +422,22 @@ Retorna estado de saúde atual da câmera. Ver entidade [health_events](./DATA_M
 
 ---
 
-### GET /api/v1/cameras/{id}/timeline {#cameras-timeline}
+### Gravações {#cameras-timeline}
 
-Retorna mapa de disponibilidade de gravações para a timeline visual.
+{#cameras-recordings}
 
-**Auth:** Bearer | **Roles:** ADMIN, OPERATOR, VIEWER
+As datas são ISO 8601 com fuso. O vídeo vai direto do MediaMTX para o navegador; os endereços valem por poucos minutos.
 
-**Query Params:**
-- `from`: ISO8601 datetime (obrigatório)
-- `to`: ISO8601 datetime (obrigatório, máx. 7 dias de intervalo)
+| Rota | Quem | Resposta |
+|---|---|---|
+| `GET /api/v1/recordings/timeline?cameraId&from&to` | Todos | `{camera_id, segments: [{start, end}], recorded_seconds}` |
+| `GET /api/v1/recordings/coverage?from&to` | Todos | O mesmo, para todas as câmeras da organização |
+| `GET /api/v1/recordings/play-url?cameraId&start&seconds` | Todos | Endereço para tocar, de 1 a 3600 segundos |
+| `GET /api/v1/recordings/clip-url?cameraId&start&seconds` | ADMIN, OPERATOR | Endereço para baixar em MP4, até 30 minutos |
 
-**Response 200:**
-```json
-{
-  "camera_id": "uuid",
-  "from": "2026-06-04T00:00:00Z",
-  "to": "2026-06-04T23:59:59Z",
-  "segments": [
-    {
-      "started_at": "2026-06-04T00:00:00Z",
-      "ended_at": "2026-06-04T02:15:30Z",
-      "recording_id": "uuid",
-      "has_motion": false
-    },
-    {
-      "started_at": "2026-06-04T02:18:00Z",
-      "ended_at": "2026-06-04T06:00:00Z",
-      "recording_id": "uuid",
-      "has_motion": true
-    }
-  ],
-  "gaps": [
-    {
-      "from": "2026-06-04T02:15:30Z",
-      "to": "2026-06-04T02:18:00Z",
-      "reason": "CAMERA_OFFLINE"
-    }
-  ]
-}
-```
+{#recordings-download}
 
----
-
-### GET /api/v1/cameras/{id}/recordings {#cameras-recordings}
-
-Lista gravações de uma câmera. Ver entidade [recordings](./DATA_MODEL.md#recordings).
-
-**Auth:** Bearer | **Roles:** ADMIN, OPERATOR, VIEWER
-
-**Query Params:**
-- `from`, `to`: intervalo de tempo (ISO8601)
-- `limit`, `cursor`: paginação
-
-**Response 200:**
-```json
-{
-  "data": [
-    {
-      "id": "uuid",
-      "started_at": "2026-06-04T00:00:00Z",
-      "ended_at": "2026-06-04T02:15:30Z",
-      "duration_seconds": 8130,
-      "size_bytes": 524288000,
-      "thumbnail_url": "https://r2.../thumb.jpg"
-    }
-  ],
-  "pagination": { "next_cursor": null, "has_more": false, "limit": 20 }
-}
-```
-
----
-
-### GET /api/v1/cameras/{camera_id}/recordings/{recording_id}/download {#recordings-download}
-
-Gera URL de download temporária (signed URL do R2).
-
-**Auth:** Bearer | **Roles:** ADMIN, OPERATOR
-
-**Response 200:**
-```json
-{
-  "download_url": "https://r2.cloudflare.com/...?X-Amz-Signature=...",
-  "expires_at": "2026-06-04T15:00:00Z",
-  "filename": "camera_portaria-norte_2026-06-04_00-00.mp4"
-}
-```
-
-Log de auditoria registra o download. Ver [audit_logs](./DATA_MODEL.md#audit_logs).
+Assistir gera `RECORDING_VIEWED` na auditoria, e baixar gera `RECORDING_DOWNLOADED`.
 
 ---
 
@@ -592,6 +527,19 @@ Endpoint **público** (sem auth) para resolução de white-label por domínio ou
 
 ---
 
+### Equipe {#team}
+
+Só ADMIN. A organização nunca fica sem administrador, e o limite de pessoas do plano responde `409`.
+
+| Rota | Corpo |
+|---|---|
+| `GET /api/v1/users` | |
+| `POST /api/v1/users` | `{email, password, role}`, senha com 8 caracteres ou mais |
+| `PUT /api/v1/users/{id}/role` | `{role}` |
+| `DELETE /api/v1/users/{id}` | |
+
+---
+
 ## 5. Alertas {#alert-endpoints}
 
 ### GET /api/v1/alerts {#alerts-list}
@@ -639,6 +587,12 @@ Reconhece um alerta, indicando que o operador está ciente.
   "acknowledged_by": { "id": "uuid", "email": "operador@empresa.com" }
 }
 ```
+
+---
+
+### PATCH /api/v1/alerts/acknowledge-all {#alerts-ack-all}
+
+ADMIN e OPERATOR. Reconhece todos os alertas pendentes da organização. Um alerta de queda passa sozinho a `RESOLVED` quando a câmera volta.
 
 ---
 

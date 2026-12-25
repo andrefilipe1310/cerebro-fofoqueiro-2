@@ -2,8 +2,7 @@
 // @owner frontend
 // @responsibility Recupera usuário e organização a partir do token, inclusive depois de recarregar a página
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { authApi } from '@/lib/api/auth';
 import { orgsApi } from '@/lib/api/orgs';
 import { clearSession } from '@/lib/api/session';
@@ -35,19 +34,14 @@ export function useSession() {
 }
 
 export function useLogout() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const clear = useAuthStore((s) => s.clear);
-  return async () => {
+  return async (reason?: 'senha') => {
     try {
       await authApi.logout();
     } catch {
       // Sem servidor, ainda dá para encerrar a sessão neste navegador
     }
     clearSession();
-    clear();
-    // Os dados em memória são da organização de quem saiu
-    queryClient.clear();
-    router.push('/login');
+    // Recarregar a página joga fora tudo que estava em memória da organização de quem saiu
+    window.location.href = reason ? `/login?motivo=${reason}` : '/login';
   };
 }

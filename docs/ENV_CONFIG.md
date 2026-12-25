@@ -79,6 +79,9 @@ Em desenvolvimento, `docker compose --profile storage up` liga um storage local 
 | `MEDIAMTX_API_URL` | `http://mediamtx:9997` | ✅ | URL da API REST de administração do MediaMTX | Backend |
 | `MEDIAMTX_HLS_URL` | `http://localhost:8888` | ✅ | URL pública do HLS | Backend |
 | `MEDIAMTX_PUBLIC_URL` | `https://media.dominio.com` | ✅ | URL pública do MediaMTX (usada para gerar URLs de stream) | Backend + Frontend |
+| `MEDIAMTX_PLAYBACK_URL` | `http://localhost:9996` | ✅ | URL pública das gravações | Backend |
+| `MEDIA_HOSTS` | `localhost,192.168.0.10` | ⚠️ | Endereços por onde o navegador recebe o vídeo WebRTC. Inclua o IP do servidor para abrir o site em outro aparelho | MediaMTX |
+| `RECORDING_MAX_RETENTION_DAYS` | `1` | ⚠️ | Dias de gravação guardados em disco, mesmo que o plano permita mais. `0` = só o limite do plano | Backend |
 | `MEDIAMTX_RTMP_PORT` | `1935` | ⚠️ | Porta RTMP (se cameras publicarem via RTMP) | MediaMTX |
 | `MEDIAMTX_RTSP_PORT` | `8554` | ✅ | Porta RTSP | MediaMTX |
 | `MEDIAMTX_HLS_PORT` | `8888` | ✅ | Porta HLS | MediaMTX |

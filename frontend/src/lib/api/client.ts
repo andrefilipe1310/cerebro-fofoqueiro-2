@@ -66,7 +66,7 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
       } catch {
         clearSession();
-        window.location.href = '/login';
+        window.location.href = '/login?motivo=expirou';
       }
     }
 

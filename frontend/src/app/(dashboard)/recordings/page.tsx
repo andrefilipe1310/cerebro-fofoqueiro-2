@@ -96,8 +96,9 @@ function DayPlayer({ camera, date, initial }: { camera: Camera; date: string; in
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div ref={frameRef} className="relative aspect-video overflow-hidden rounded-md border bg-black">
-        <video ref={videoRef} muted playsInline aria-label={`Gravação de ${camera.name}`} className={cn('h-full w-full object-contain', !active && 'invisible')} onClick={toggle} />
+      <div ref={frameRef} className="relative aspect-video max-h-[calc(100dvh-24rem)] min-h-52 w-full overflow-hidden rounded-md border bg-black">
+        <video ref={videoRef} muted playsInline crossOrigin="anonymous" aria-label={`Gravação de ${camera.name}`} className={cn('h-full w-full object-contain', !active && 'invisible')} onClick={toggle} />
+        {/* crossOrigin acima: sem ele o navegador proíbe salvar a foto, porque o vídeo vem de outro endereço */}
         {active && <span className="absolute left-3 top-3 rounded bg-black/70 px-2 py-1 font-mono text-sm tabular-nums text-white">{formatTime(new Date(position))}</span>}
         <div aria-live="polite" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-sm text-white/80">
           {!data ? <Spinner className="h-6 w-6" />
@@ -115,7 +116,13 @@ function DayPlayer({ camera, date, initial }: { camera: Camera; date: string; in
         </div>
       </div>
 
-      <div className="my-4 flex flex-wrap items-center gap-2">
+      <div className="mb-3 mt-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{data && !empty && `${formatDuration(data.recorded_seconds)} gravados`}</p>
+        <Segmented label="Zoom da linha do tempo" options={ZOOMS} value={zoom} onChange={setZoom} />
+      </div>
+      <TimelineBar day={day} segments={segments} position={position} hours={Number(zoom) as 24 | 6 | 1} onSeek={seek} />
+
+      <div className="mt-5 flex flex-wrap items-center gap-2">
         <Button icon disabled={!active && !segments.length} aria-label={status === 'playing' ? 'Pausar' : 'Reproduzir'} onClick={() => (active ? toggle() : seek(Date.parse(segments[segments.length - 1].start)))}>
           {status === 'playing' ? <Pause aria-hidden className="h-4 w-4" /> : <Play aria-hidden className="h-4 w-4" />}
         </Button>
@@ -130,12 +137,6 @@ function DayPlayer({ camera, date, initial }: { camera: Camera; date: string; in
           )}
         </div>
       </div>
-
-      <div className="mb-8 mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{data && !empty && `${formatDuration(data.recorded_seconds)} gravados`}</p>
-        <Segmented label="Zoom da linha do tempo" options={ZOOMS} value={zoom} onChange={setZoom} />
-      </div>
-      <TimelineBar day={day} segments={segments} position={position} hours={Number(zoom) as 24 | 6 | 1} onSeek={seek} />
 
       {clipStart != null && <ClipModal camera={camera} start={clipStart} segments={segments} onClose={() => setClipStart(null)} />}
     </div>

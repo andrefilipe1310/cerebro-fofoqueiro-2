@@ -46,7 +46,7 @@ export function CameraActions({ camera, onDeleted }: { camera: Camera; onDeleted
           <Button variant="ghost" icon aria-label={`Ações de ${camera.name}`}><MoreVertical aria-hidden className="h-4 w-4" /></Button>
         </Menu.Trigger>
         <Menu.Portal>
-          <Menu.Content align="end" sideOffset={4} className="z-30 min-w-48 rounded-lg border border-input bg-raised p-1 shadow-lg shadow-black/40">
+          <Menu.Content align="end" sideOffset={4} className="z-30 min-w-48 focus-visible:ring-0 rounded-lg border border-input bg-raised p-1 shadow-lg shadow-black/40">
             <Menu.Item className={item} onSelect={() => setOpen('edit')}><Pencil aria-hidden className="h-4 w-4" /> Editar</Menu.Item>
             <Menu.Item className={item} onSelect={() => { setOpen('test'); test.mutate(); }}><Signal aria-hidden className="h-4 w-4" /> Testar conexão</Menu.Item>
             {isAdmin && <Menu.Item className={`${item} text-danger`} onSelect={() => setOpen('delete')}><Trash2 aria-hidden className="h-4 w-4" /> Excluir</Menu.Item>}
