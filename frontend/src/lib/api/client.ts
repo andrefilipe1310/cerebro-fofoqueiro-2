@@ -31,7 +31,10 @@ apiClient.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as typeof error.config & { _retry?: boolean };
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // No login, 401 é senha ou código errado: a tela precisa mostrar o erro, não renovar a sessão
+    const isLoginStep = /^\/auth\/(login|select-org|2fa\/verify)/.test(originalRequest?.url ?? '');
+
+    if (error.response?.status === 401 && !isLoginStep && !originalRequest._retry) {
       originalRequest._retry = true;
 
       try {

@@ -42,10 +42,9 @@ export default function AlertsPage() {
   useEffect(() => {
     if (!org?.id) return;
     // SockJS exige http:// ou https:// — converte ws:// e wss:// automaticamente
-    const wsBase = (process.env.NEXT_PUBLIC_WS_URL ?? 'http://localhost:8086')
+    const wsUrl = (process.env.NEXT_PUBLIC_WS_URL ?? 'http://localhost:8000/ws')
       .replace(/^ws:\/\//, 'http://')
       .replace(/^wss:\/\//, 'https://');
-    const wsUrl = wsBase + '/ws';
     const token = sessionStorage.getItem('access_token') ?? '';
 
     const client = new Client({

@@ -16,7 +16,7 @@ const nextConfig = {
       },
       {
         protocol: 'http',
-        hostname: 'localhost',  // MinIO em dev
+        hostname: 'localhost',  // storage local em dev
       },
     ],
   },
