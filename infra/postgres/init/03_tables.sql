@@ -3,6 +3,9 @@
 -- @responsibility Cria todas as tabelas de domínio — deve rodar antes do 99_dev_seed.sql
 -- @see docs/DATA_MODEL.md | docs/SDD.md
 
+-- As tabelas pertencem ao usuário do backend, que as altera nas migrações
+SET ROLE fofoqueiro_app;
+
 -- ─── ORGANIZATIONS SCHEMA ────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS organizations.organizations (
@@ -20,20 +23,6 @@ CREATE TABLE IF NOT EXISTS organizations.organizations (
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
-
-CREATE TABLE IF NOT EXISTS organizations.outbox_events (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    topic       VARCHAR(100) NOT NULL,
-    event_type  VARCHAR(100) NOT NULL,
-    payload     JSONB        NOT NULL,
-    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    sent_at     TIMESTAMPTZ,
-    attempts    INTEGER      NOT NULL DEFAULT 0,
-    last_error  TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_organizations_outbox_unsent
-    ON organizations.outbox_events (created_at) WHERE sent_at IS NULL;
 
 -- ─── AUTH SCHEMA ────────────────────────────────────────────────────────────
 
@@ -76,20 +65,6 @@ CREATE TABLE IF NOT EXISTS auth.refresh_tokens (
     user_agent  TEXT,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
-
-CREATE TABLE IF NOT EXISTS auth.outbox_events (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    topic       VARCHAR(100) NOT NULL,
-    event_type  VARCHAR(100) NOT NULL,
-    payload     JSONB        NOT NULL,
-    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    sent_at     TIMESTAMPTZ,
-    attempts    INTEGER      NOT NULL DEFAULT 0,
-    last_error  TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_auth_outbox_unsent
-    ON auth.outbox_events (created_at) WHERE sent_at IS NULL;
 
 -- ─── CAMERAS SCHEMA ─────────────────────────────────────────────────────────
 
@@ -135,20 +110,6 @@ CREATE TABLE IF NOT EXISTS cameras.privacy_zones (
     updated_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS cameras.outbox_events (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    topic       VARCHAR(100) NOT NULL,
-    event_type  VARCHAR(100) NOT NULL,
-    payload     JSONB        NOT NULL,
-    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    sent_at     TIMESTAMPTZ,
-    attempts    INTEGER      NOT NULL DEFAULT 0,
-    last_error  TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_cameras_outbox_unsent
-    ON cameras.outbox_events (created_at) WHERE sent_at IS NULL;
-
 -- ─── HEALTH SCHEMA ──────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS health.camera_health_state (
@@ -171,20 +132,6 @@ CREATE TABLE IF NOT EXISTS health.health_events (
     metadata    JSONB
 );
 
-CREATE TABLE IF NOT EXISTS health.outbox_events (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    topic       VARCHAR(100) NOT NULL,
-    event_type  VARCHAR(100) NOT NULL,
-    payload     JSONB        NOT NULL,
-    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    sent_at     TIMESTAMPTZ,
-    attempts    INTEGER      NOT NULL DEFAULT 0,
-    last_error  TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_health_outbox_unsent
-    ON health.outbox_events (created_at) WHERE sent_at IS NULL;
-
 -- ─── ALERTS SCHEMA ──────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS alerts.alerts (
@@ -204,20 +151,6 @@ CREATE TABLE IF NOT EXISTS alerts.alerts (
 
 CREATE INDEX IF NOT EXISTS idx_alerts_org_status
     ON alerts.alerts (org_id, status, triggered_at DESC);
-
-CREATE TABLE IF NOT EXISTS alerts.outbox_events (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    topic       VARCHAR(100) NOT NULL,
-    event_type  VARCHAR(100) NOT NULL,
-    payload     JSONB        NOT NULL,
-    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    sent_at     TIMESTAMPTZ,
-    attempts    INTEGER      NOT NULL DEFAULT 0,
-    last_error  TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_alerts_outbox_unsent
-    ON alerts.outbox_events (created_at) WHERE sent_at IS NULL;
 
 -- ─── RECORDINGS SCHEMA ──────────────────────────────────────────────────────
 
@@ -240,20 +173,6 @@ CREATE INDEX IF NOT EXISTS idx_recordings_camera_time
 CREATE INDEX IF NOT EXISTS idx_recordings_org_time
     ON recordings.recordings (org_id, started_at DESC);
 
-CREATE TABLE IF NOT EXISTS recordings.outbox_events (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    topic       VARCHAR(100) NOT NULL,
-    event_type  VARCHAR(100) NOT NULL,
-    payload     JSONB        NOT NULL,
-    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    sent_at     TIMESTAMPTZ,
-    attempts    INTEGER      NOT NULL DEFAULT 0,
-    last_error  TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_recordings_outbox_unsent
-    ON recordings.outbox_events (created_at) WHERE sent_at IS NULL;
-
 -- ─── AUDIT SCHEMA ───────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS audit.audit_logs (
@@ -271,69 +190,3 @@ CREATE TABLE IF NOT EXISTS audit.audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_audit_org_time
     ON audit.audit_logs (org_id, occurred_at DESC);
-
--- audit_service_user precisa de CREATE no schema para o Flyway criar flyway_schema_history
-GRANT CREATE ON SCHEMA audit TO audit_service_user;
-GRANT ALL ON ALL TABLES    IN SCHEMA audit TO audit_service_user;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA audit TO audit_service_user;
-ALTER DEFAULT PRIVILEGES IN SCHEMA audit GRANT ALL ON TABLES    TO audit_service_user;
-ALTER DEFAULT PRIVILEGES IN SCHEMA audit GRANT ALL ON SEQUENCES TO audit_service_user;
-
--- ─── GRANTS EXPLÍCITOS ────────────────────────────────────────────────────────
-
-GRANT ALL ON ALL TABLES    IN SCHEMA organizations TO org_service_user;
-GRANT ALL ON ALL TABLES    IN SCHEMA auth          TO auth_service_user;
-GRANT ALL ON ALL TABLES    IN SCHEMA cameras       TO camera_service_user;
-GRANT ALL ON ALL TABLES    IN SCHEMA health        TO chms_service_user;
-GRANT ALL ON ALL TABLES    IN SCHEMA alerts        TO alert_service_user;
-GRANT ALL ON ALL TABLES    IN SCHEMA recordings    TO recording_service_user;
-
-GRANT ALL ON ALL SEQUENCES IN SCHEMA organizations TO org_service_user;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA auth          TO auth_service_user;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA cameras       TO camera_service_user;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA health        TO chms_service_user;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA alerts        TO alert_service_user;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA recordings    TO recording_service_user;
-
--- Permite auth-service ler organizations.organizations para o org picker
-GRANT SELECT (id, slug, name, logo_url, status) ON organizations.organizations TO auth_service_user;
-
--- ─── TRANSFER DE OWNERSHIP PARA SERVICE USERS ────────────────────────────────
-
-DO $$
-DECLARE
-    r RECORD;
-    schema_role JSONB := '{
-        "organizations": "org_service_user",
-        "auth":          "auth_service_user",
-        "cameras":       "camera_service_user",
-        "health":        "chms_service_user",
-        "recordings":    "recording_service_user",
-        "alerts":        "alert_service_user",
-        "audit":         "audit_service_user"
-    }';
-BEGIN
-    FOR r IN
-        SELECT schemaname, tablename
-        FROM   pg_tables
-        WHERE  schemaname IN ('organizations','auth','cameras','health','recordings','alerts','audit')
-    LOOP
-        EXECUTE format(
-            'ALTER TABLE %I.%I OWNER TO %I',
-            r.schemaname, r.tablename,
-            schema_role ->> r.schemaname
-        );
-    END LOOP;
-
-    FOR r IN
-        SELECT sequence_schema AS s, sequence_name AS n
-        FROM   information_schema.sequences
-        WHERE  sequence_schema IN ('organizations','auth','cameras','health','recordings','alerts','audit')
-    LOOP
-        EXECUTE format(
-            'ALTER SEQUENCE %I.%I OWNER TO %I',
-            r.s, r.n,
-            schema_role ->> r.s
-        );
-    END LOOP;
-END $$;

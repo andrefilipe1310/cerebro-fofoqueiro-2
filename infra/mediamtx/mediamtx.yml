@@ -6,14 +6,17 @@
 logLevel: info
 logDestinations: [stdout]
 
-# API REST de administração — usada pelo CHMS Service para polling de câmeras
+# API REST de administração — usada pelo módulo chms para polling de câmeras
 api: yes
 apiAddress: :9997
 
-# Auth via webhook — camera-service valida cada acesso por token HMAC
+# Auth via webhook — backend valida cada acesso por token HMAC
 # @see docs/SDD.md#webhook-auth-mediamtx | docs/MULTI_TENANCY.md#isolamento-midia
 authMethod: http
-authHTTPAddress: http://camera-service:8083/internal/media/auth
+authHTTPAddress: http://backend:8080/internal/media/auth
+# O webhook só valida quem assiste. A API é usada pelo próprio backend e só fica exposta em 127.0.0.1
+authHTTPExclude:
+  - action: api
 
 # WebRTC WHEP para latência < 500ms
 # @see docs/ARCHITECTURE.md#fluxo-live (ADR-013)
@@ -33,7 +36,7 @@ webrtcICEServers2:
 hls: yes
 hlsAddress: :8888
 hlsSegmentDuration: 6s
-hlsSegmentCount: 6
+hlsSegmentCount: 7   # mínimo aceito pela variante lowLatency (padrão)
 hlsAllowOrigins: ["*"]
 
 # RTSP ingestion das câmeras IP

@@ -1,6 +1,6 @@
 # @path docker-compose.yml
 # @owner infra
-# @responsibility Stack completa de desenvolvimento — infra + 8 microserviços + frontend
+# @responsibility Stack completa — banco, cache, vídeo, backend, frontend e nginx
 # @see docs/ARCHITECTURE.md | docs/ENV_CONFIG.md
 
 services:
@@ -44,98 +44,9 @@ services:
     networks:
       - fofoqueiro-net
 
-  # Redpanda em vez de Kafka+Zookeeper no dev (single container, compatível com Kafka API)
-  # @see ADR-dev: Redpanda em dev, MSK/Confluent em prod
-  redpanda:
-    image: redpandadata/redpanda:latest
-    container_name: fofoqueiro-redpanda
-    command:
-      - redpanda
-      - start
-      - --smp 1
-      - --memory 512M
-      - --overprovisioned
-      - --kafka-addr INSIDE://0.0.0.0:9092,OUTSIDE://0.0.0.0:19092
-      - --advertise-kafka-addr INSIDE://redpanda:9092,OUTSIDE://localhost:19092
-      - --pandaproxy-addr 0.0.0.0:8082
-      - --advertise-pandaproxy-addr localhost:8082
-    ports:
-      - "19092:19092"
-      - "8082:8082"
-      - "9644:9644"
-    volumes:
-      - redpanda_data:/var/lib/redpanda/data
-    healthcheck:
-      test: ["CMD-SHELL", "rpk cluster info || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 20s
-    networks:
-      - fofoqueiro-net
-
-  # MinIO — substituto local do Cloudflare R2 para desenvolvimento
-  # API S3-compatible: usar como R2_ENDPOINT=http://minio:9000 no .env
-  # @see docs/TECH_STACK.md#storage (MinIO como substituto R2 em dev)
-  minio:
-    image: minio/minio:latest
-    container_name: fofoqueiro-minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${R2_ACCESS_KEY_ID:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${R2_SECRET_ACCESS_KEY:-minioadmin}
-    volumes:
-      - minio_data:/data
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    networks:
-      - fofoqueiro-net
-
-  # Cria o bucket padrão no MinIO ao inicializar
-  minio-init:
-    image: minio/mc:latest
-    container_name: fofoqueiro-minio-init
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-        mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-minioadmin} $${MINIO_ROOT_PASSWORD:-minioadmin};
-        mc mb --ignore-existing local/$${R2_BUCKET_NAME:-fofoqueiro-dev};
-        mc anonymous set download local/$${R2_BUCKET_NAME:-fofoqueiro-dev};
-        echo 'MinIO bucket pronto.';
-      "
-    environment:
-      MINIO_ROOT_USER: ${R2_ACCESS_KEY_ID:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${R2_SECRET_ACCESS_KEY:-minioadmin}
-      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-fofoqueiro-dev}
-    networks:
-      - fofoqueiro-net
-
-  kafka-init:
-    image: redpandadata/redpanda:latest
-    container_name: fofoqueiro-kafka-init
-    depends_on:
-      redpanda:
-        condition: service_healthy
-    entrypoint: ["/bin/bash", "-c"]
-    command: >-
-      rpk topic create
-      auth.events camera.events health.events alert.events
-      recording.events organization.events audit.events
-      --brokers redpanda:9092 || true
-    networks:
-      - fofoqueiro-net
-
+  # Versão fixa: a latest mudou a validação da configuração e o container parou de subir
   mediamtx:
-    image: bluenviron/mediamtx:latest
+    image: bluenviron/mediamtx:1.23.0
     container_name: fofoqueiro-mediamtx
     volumes:
       - ./infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro
@@ -144,42 +55,13 @@ services:
       - "8554:8554"   # RTSP
       - "8889:8889"   # WebRTC (WHEP/WHIP)
       - "8888:8888"   # HLS
-      - "9997:9997"   # Admin REST API
+      - "127.0.0.1:9997:9997"   # API de administração, sem autenticação
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
       - fofoqueiro-net
 
-  kong:
-    image: kong:3.7
-    container_name: fofoqueiro-kong
-    environment:
-      KONG_DATABASE: "off"
-      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
-      KONG_PROXY_ACCESS_LOG: /dev/stdout
-      KONG_ADMIN_ACCESS_LOG: /dev/stdout
-      KONG_PROXY_ERROR_LOG: /dev/stderr
-      KONG_ADMIN_ERROR_LOG: /dev/stderr
-      KONG_PLUGINS: bundled
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-changeme_redis}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
-    volumes:
-      - ./infra/kong/kong.yml:/kong/kong.yml:ro
-    ports:
-      - "8000:8000"   # Proxy (entrada de todos os requests)
-      - "8001:8001"   # Admin API (dev only)
-    depends_on:
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "kong", "health"]
-      interval: 15s
-      timeout: 10s
-      retries: 5
-      start_period: 15s
-    networks:
-      - fofoqueiro-net
-
+  # Entrada única da API: limite de requisições, X-Request-Id e proxy do WebSocket
   nginx:
     image: nginx:1.25-alpine
     container_name: fofoqueiro-nginx
@@ -187,261 +69,67 @@ services:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     ports:
       - "80:80"
-      - "18081:18081"   # auth-service     → http://localhost:18081/docs
-      - "18082:18082"   # organization-service → http://localhost:18082/docs
-      - "18083:18083"   # camera-service   → http://localhost:18083/docs
-      - "18084:18084"   # chms-service     → http://localhost:18084/docs
-      - "18085:18085"   # recording-service→ http://localhost:18085/docs
-      - "18086:18086"   # alert-service    → http://localhost:18086/docs
-      - "18087:18087"   # notification-svc → http://localhost:18087/docs
-      - "18088:18088"   # audit-service    → http://localhost:18088/docs
-    depends_on:
-      kong:
-        condition: service_healthy
-      mediamtx:
-        condition: service_started
+      - "8000:80"   # endereço da API usado pelo frontend
     networks:
       - fofoqueiro-net
 
-  # ─── MICROSERVIÇOS ─────────────────────────────────────────────────────────
+  # Recebe os e-mails em desenvolvimento
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: fofoqueiro-mailhog
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # http://localhost:8025
+    networks:
+      - fofoqueiro-net
 
-  auth-service:
-    build:
-      context: ./services/auth-service
-      dockerfile: Dockerfile
-    container_name: fofoqueiro-auth
+  # Substituto local do Cloudflare R2. Fora do padrão porque nada grava em storage ainda:
+  #   docker compose --profile storage up
+  storage:
+    image: chrislusf/seaweedfs:4.59
+    container_name: fofoqueiro-storage
+    profiles: ["storage"]
+    command: server -dir=/data -s3 -s3.port=9000 -volume.max=5 -master.volumeSizeLimitMB=1024
     environment:
-      SPRING_PROFILES_ACTIVE: dev
+      AWS_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-devadmin}
+      AWS_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-devadmin}
+    volumes:
+      - storage_data:/data
+    ports:
+      - "9000:9000"
+    networks:
+      - fofoqueiro-net
+
+  # ─── APLICAÇÃO ─────────────────────────────────────────────────────────────
+
+  backend:
+    build: ./backend
+    image: fofoqueiro/backend
+    container_name: fofoqueiro-backend
+    mem_limit: 768m
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_DB: platform
-      AUTH_DB_USER: ${AUTH_DB_USER:-auth_service_user}
-      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-changeme_auth}
+      APP_DB_USER: ${APP_DB_USER:-fofoqueiro_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-changeme_app}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-changeme_redis}
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       JWT_SECRET: ${JWT_SECRET:-changeme_jwt_secret_min_256bits_here_padded}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-900000}
       JWT_REFRESH_EXPIRATION_MS: ${JWT_REFRESH_EXPIRATION_MS:-604800000}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-Y2hhbmdlbWUta2V5LWZvci1kZXYtb25seQ==}
       TOTP_ISSUER: ${TOTP_ISSUER:-Fofoqueiro}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      redpanda:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - fofoqueiro-net
-
-  organization-service:
-    build:
-      context: ./services/tenant-service
-      dockerfile: Dockerfile
-    container_name: fofoqueiro-org
-    environment:
-      SPRING_PROFILES_ACTIVE: dev
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: platform
-      ORG_DB_USER: ${ORG_DB_USER:-org_service_user}
-      ORG_DB_PASSWORD: ${ORG_DB_PASSWORD:-changeme_org}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-changeme_redis}
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
-      JWT_SECRET: ${JWT_SECRET:-changeme_jwt_secret_min_256bits_here_padded}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      redpanda:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - fofoqueiro-net
-
-  camera-service:
-    build:
-      context: ./services/camera-service
-      dockerfile: Dockerfile
-    container_name: fofoqueiro-camera
-    environment:
-      SPRING_PROFILES_ACTIVE: dev
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: platform
-      CAMERA_DB_USER: ${CAMERA_DB_USER:-camera_service_user}
-      CAMERA_DB_PASSWORD: ${CAMERA_DB_PASSWORD:-changeme_camera}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-changeme_redis}
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
-      JWT_SECRET: ${JWT_SECRET:-changeme_jwt_secret_min_256bits_here_padded}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost}
       MEDIAMTX_API_URL: http://mediamtx:9997
-      MEDIAMTX_AUTH_TOKEN: ${MEDIAMTX_AUTH_TOKEN:-changeme_mediamtx}
       MEDIAMTX_PUBLIC_URL: ${MEDIAMTX_PUBLIC_URL:-http://localhost:8889}
       MEDIAMTX_HLS_URL: ${MEDIAMTX_HLS_URL:-http://localhost:8888}
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-Y2hhbmdlbWUta2V5LWZvci1kZXYtb25seQ==}
-      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-changeme_internal}
-      R2_ENDPOINT: ${R2_ENDPOINT:-http://minio:9000}
-      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-minioadmin}
-      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-minioadmin}
+      R2_ENDPOINT: ${R2_ENDPOINT:-http://storage:9000}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-devadmin}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-devadmin}
       R2_BUCKET_NAME: ${R2_BUCKET_NAME:-fofoqueiro-dev}
-      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-http://localhost:9000/fofoqueiro-dev}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      redpanda:
-        condition: service_healthy
-      mediamtx:
-        condition: service_started
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - fofoqueiro-net
-
-  chms-service:
-    build:
-      context: ./services/chms-service
-      dockerfile: Dockerfile
-    container_name: fofoqueiro-chms
-    environment:
-      SPRING_PROFILES_ACTIVE: dev
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: platform
-      CHMS_DB_USER: ${CHMS_DB_USER:-chms_service_user}
-      CHMS_DB_PASSWORD: ${CHMS_DB_PASSWORD:-changeme_chms}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-changeme_redis}
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
-      JWT_SECRET: ${JWT_SECRET:-changeme_jwt_secret_min_256bits_here_padded}
-      MEDIAMTX_API_URL: http://mediamtx:9997
-      MEDIAMTX_AUTH_TOKEN: ${MEDIAMTX_AUTH_TOKEN:-changeme_mediamtx}
-      CHMS_INSTANCE_ID: chms-0
-      CHMS_TOTAL_INSTANCES: 1
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      redpanda:
-        condition: service_healthy
-      kafka-init:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - fofoqueiro-net
-
-  recording-service:
-    build:
-      context: ./services/recording-service
-      dockerfile: Dockerfile
-    container_name: fofoqueiro-recording
-    environment:
-      SPRING_PROFILES_ACTIVE: dev
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: platform
-      RECORDING_DB_USER: ${RECORDING_DB_USER:-recording_service_user}
-      RECORDING_DB_PASSWORD: ${RECORDING_DB_PASSWORD:-changeme_recording}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-changeme_redis}
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
-      JWT_SECRET: ${JWT_SECRET:-changeme_jwt_secret_min_256bits_here_padded}
-      R2_ENDPOINT: ${R2_ENDPOINT:-http://minio:9000}
-      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-minioadmin}
-      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-minioadmin}
-      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-fofoqueiro-dev}
-      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-http://localhost:9000/fofoqueiro-dev}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      redpanda:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8085/actuator/health || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - fofoqueiro-net
-
-  alert-service:
-    build:
-      context: ./services/alert-service
-      dockerfile: Dockerfile
-    container_name: fofoqueiro-alert
-    environment:
-      SPRING_PROFILES_ACTIVE: dev
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: platform
-      ALERT_DB_USER: ${ALERT_DB_USER:-alert_service_user}
-      ALERT_DB_PASSWORD: ${ALERT_DB_PASSWORD:-changeme_alert}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-changeme_redis}
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
-      JWT_SECRET: ${JWT_SECRET:-changeme_jwt_secret_min_256bits_here_padded}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      redpanda:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8086/actuator/health || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - fofoqueiro-net
-
-  notification-service:
-    build:
-      context: ./services/notification-service
-      dockerfile: Dockerfile
-    container_name: fofoqueiro-notification
-    environment:
-      SPRING_PROFILES_ACTIVE: dev
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-changeme_redis}
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       # Em dev usa Mailhog (sem autenticação). Para prod, defina SMTP_HOST/USER/PASSWORD no .env
       SMTP_HOST: ${SMTP_HOST:-mailhog}
       SMTP_PORT: ${SMTP_PORT:-1025}
@@ -449,67 +137,26 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       EMAIL_FROM: ${EMAIL_FROM:-noreply@fofoqueiro.com}
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Fofoqueiro}
-    depends_on:
-      redis:
-        condition: service_healthy
-      redpanda:
-        condition: service_healthy
-      mailhog:
-        condition: service_started
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8087/actuator/health || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - fofoqueiro-net
-
-  audit-service:
-    build:
-      context: ./services/audit-service
-      dockerfile: Dockerfile
-    container_name: fofoqueiro-audit
-    environment:
-      SPRING_PROFILES_ACTIVE: dev
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: platform
-      AUDIT_DB_USER: ${AUDIT_DB_USER:-audit_service_user}
-      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:-changeme_audit}
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
-      JWT_SECRET: ${JWT_SECRET:-changeme_jwt_secret_min_256bits_here_padded}
+    ports:
+      - "127.0.0.1:8080:8080"   # Swagger: http://localhost:8080/docs
     depends_on:
       postgres:
         condition: service_healthy
-      redpanda:
+      redis:
         condition: service_healthy
+      mediamtx:
+        condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8088/actuator/health || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
       start_period: 60s
     networks:
       - fofoqueiro-net
 
-  # ─── MAIL (dev only) ───────────────────────────────────────────────────────
-
-  mailhog:
-    image: mailhog/mailhog:latest
-    container_name: fofoqueiro-mailhog
-    ports:
-      - "1025:1025"   # SMTP — recebe emails dos serviços
-      - "8025:8025"   # Web UI — http://localhost:8025 para visualizar emails enviados
-    networks:
-      - fofoqueiro-net
-
-  # ─── FRONTEND ──────────────────────────────────────────────────────────────
-
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
+    build: ./frontend
     container_name: fofoqueiro-frontend
     environment:
       NODE_ENV: production
@@ -519,8 +166,6 @@ services:
       NEXT_PUBLIC_APP_ENV: development
     ports:
       - "3000:3000"
-    depends_on:
-      - kong
     networks:
       - fofoqueiro-net
 
@@ -529,9 +174,8 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  redpanda_data:
   mediamtx_recordings:
-  minio_data:
+  storage_data:
 
 # ─── NETWORKS ────────────────────────────────────────────────────────────────
 

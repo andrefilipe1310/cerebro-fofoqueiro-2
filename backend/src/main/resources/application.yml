@@ -1,0 +1,140 @@
+# @path backend/src/main/resources/application.yml
+# @owner backend
+# @responsibility Configuração única do backend — porta 8080, um pool de conexões, um schema por módulo
+# @see docs/ARCHITECTURE.md | docs/ENV_CONFIG.md
+
+spring:
+  application:
+    name: fofoqueiro-backend
+
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:platform}
+    username: ${APP_DB_USER:fofoqueiro_app}
+    password: ${APP_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:15}
+      minimum-idle: 2
+      connection-timeout: 30000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  # Pastas e schemas por módulo ficam em FlywayConfig
+  flyway:
+    baseline-on-migrate: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
+
+  # Outbox, polling do MediaMTX e limpeza de gravações não podem esperar um pelo outro
+  task:
+    scheduling:
+      pool:
+        size: 4
+
+  mail:
+    host: ${SMTP_HOST:mailhog}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+  health:
+    mail:
+      enabled: false   # evita conexão SMTP no /actuator/health — credenciais variam por env
+
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost}
+
+jwt:
+  secret: ${JWT_SECRET:fofoqueiro-dev-secret-key-must-be-at-least-256-bits-long-for-hmac}
+  expiration-ms: ${JWT_EXPIRATION_MS:900000}
+  refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+
+totp:
+  issuer: ${TOTP_ISSUER:Fofoqueiro}
+
+encryption:
+  key: ${ENCRYPTION_KEY}
+
+mediamtx:
+  api-url: ${MEDIAMTX_API_URL:http://mediamtx:9997}
+  public-url: ${MEDIAMTX_PUBLIC_URL:http://localhost:8889}
+  hls-url: ${MEDIAMTX_HLS_URL:http://localhost:8888}
+
+chms:
+  polling-interval-ms: ${CHMS_POLLING_INTERVAL_MS:30000}
+
+events:
+  dispatch-interval-ms: ${EVENTS_DISPATCH_INTERVAL_MS:1000}
+
+r2:
+  endpoint: ${R2_ENDPOINT}
+  access-key: ${R2_ACCESS_KEY_ID}
+  secret-key: ${R2_SECRET_ACCESS_KEY}
+  bucket: ${R2_BUCKET_NAME}
+
+email:
+  from: ${EMAIL_FROM:noreply@fofoqueiro.com}
+  from-name: ${EMAIL_FROM_NAME:Fofoqueiro}
+
+springdoc:
+  swagger-ui:
+    path: /docs
+    operations-sorter: method
+    try-it-out-enabled: true
+  api-docs:
+    path: /v3/api-docs
+  show-actuator: false
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+logging:
+  level:
+    com.fofoqueiro: DEBUG
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  mail:
+    host: ${SMTP_HOST:smtp.sendgrid.net}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:apikey}
+    password: ${SMTP_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
