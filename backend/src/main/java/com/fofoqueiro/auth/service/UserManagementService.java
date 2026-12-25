@@ -7,8 +7,6 @@ import com.fofoqueiro.auth.dto.response.UserResponse;
 import com.fofoqueiro.shared.event.DomainEventPublisher;
 import com.fofoqueiro.auth.repository.UserMembershipRepository;
 import com.fofoqueiro.auth.repository.UserRepository;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -26,17 +24,6 @@ public class UserManagementService {
     private final UserMembershipRepository membershipRepository;
     private final DomainEventPublisher eventPublisher;
     private final PasswordEncoder passwordEncoder;
-
-    @PersistenceContext
-    private EntityManager em;
-
-    private void setRls(UUID orgId) {
-        if (orgId != null) {
-            em.createNativeQuery("SELECT set_config('app.current_org_id', :oid, true)")
-              .setParameter("oid", orgId.toString())
-              .getSingleResult();
-        }
-    }
 
     @Transactional(readOnly = true)
     public List<UserResponse> listUsers(UUID orgId) {

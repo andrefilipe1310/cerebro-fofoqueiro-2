@@ -1,5 +1,6 @@
 package com.fofoqueiro.camera.controller;
 
+import com.fofoqueiro.camera.domain.enums.CameraStatus;
 import com.fofoqueiro.camera.repository.CameraRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -8,6 +9,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.OffsetDateTime;
 import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Slf4j
 @RestController
@@ -15,30 +19,28 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class MediaAuthController {
 
+    private static final Pattern CAMERA_PATH = Pattern.compile("org_[\\w-]+/camera_([\\w-]+)/main");
+
     private final CameraRepository cameraRepository;
 
     @PostMapping("/auth")
     public ResponseEntity<Void> authenticate(@RequestBody Map<String, Object> body) {
         try {
-            String path = (String) body.get("path");
-            String token = extractToken(body);
-
-            if (path == null || token == null) {
+            // O token é de quem assiste: publicar com ele permitiria trocar a imagem da câmera
+            if (!"read".equals(body.get("action")) || !(body.get("path") instanceof String path)) {
                 return ResponseEntity.status(403).build();
             }
+            String token = extractToken(body);
+            Matcher camera = CAMERA_PATH.matcher(path);
+            if (token == null || !camera.matches()) return ResponseEntity.status(403).build();
 
-            // Path format: org_{orgId}/camera_{cameraId}/main
-            String[] parts = path.split("/");
-            if (parts.length < 2) return ResponseEntity.status(403).build();
-
-            String cameraIdStr = parts[1].replace("camera_", "");
-            java.util.UUID cameraId = java.util.UUID.fromString(cameraIdStr);
-
-            boolean valid = cameraRepository.findById(cameraId)
-                    .map(cam -> token.equals(cam.getStreamToken())
-                            && cam.getStreamTokenExpiresAt() != null
+            boolean valid = cameraRepository.findById(UUID.fromString(camera.group(1)))
+                    .filter(cam -> cam.getStatus() != CameraStatus.DELETED)
+                    .filter(cam -> path.equals(cam.mediaPath()))
+                    .filter(cam -> token.equals(cam.getStreamToken()))
+                    .filter(cam -> cam.getStreamTokenExpiresAt() != null
                             && cam.getStreamTokenExpiresAt().isAfter(OffsetDateTime.now()))
-                    .orElse(false);
+                    .isPresent();
 
             return valid ? ResponseEntity.ok().build() : ResponseEntity.status(403).build();
 

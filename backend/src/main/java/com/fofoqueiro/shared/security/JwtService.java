@@ -44,20 +44,24 @@ public class JwtService {
                 .claims(Map.of(
                         "orgId", orgId.toString(),
                         "role", role,
+                        "platformAdmin", user.isPlatformAdmin(),
                         "email", user.getEmail()
                 ))
                 .signWith(signingKey)
                 .compact();
     }
 
-    /** Temp token usado no fluxo 2FA e na seleção de org. Carrega apenas userId. */
-    public String generateTempToken(UUID userId) {
+    /** Etapa do login que o token temporário autoriza. Um token de uma etapa não serve para a outra. */
+    public enum LoginStep { TOTP, ORG_SELECTION }
+
+    /** Token de login incompleto. Carrega apenas o usuário e não abre sessão. */
+    public String generateTempToken(UUID userId, LoginStep step) {
         return Jwts.builder()
                 .subject(userId.toString())
                 .issuer("fofoqueiro")
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + 300_000))
-                .claims(Map.of("type", "pending"))
+                .claims(Map.of("step", step.name()))
                 .signWith(signingKey)
                 .compact();
     }

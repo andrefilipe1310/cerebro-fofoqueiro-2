@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, X, QrCode, Shield } from 'lucide-react';
-import { apiClient } from '@/lib/api/client';
+import { authApi } from '@/lib/api/auth';
+import { apiClient, apiErrorMessage } from '@/lib/api/client';
 import { useAuthStore } from '@/stores/auth.store';
 
 interface OrgSettings { name: string; domain: string; logo_url: string | null; css_override: string | null; }
@@ -20,6 +21,8 @@ export default function SettingsPage() {
   const [showNewUserModal, setShowNewUserModal] = useState(false);
   const [newUserForm, setNewUserForm] = useState<NewUserForm>({ email: '', password: '', role: 'OPERATOR' });
   const [totpSetup, setTotpSetup] = useState<TotpSetupData | null>(null);
+  const [totpCode, setTotpCode] = useState('');
+  const [totpError, setTotpError] = useState('');
   const qc = useQueryClient();
   const user = useAuthStore((s) => s.user);
 
@@ -32,6 +35,12 @@ export default function SettingsPage() {
     queryKey: ['users'],
     queryFn: () => apiClient.get('/users').then(r => r.data),
     enabled: tab === 'users',
+  });
+
+  const { data: me } = useQuery<{ totp_enabled: boolean }>({
+    queryKey: ['me'],
+    queryFn: () => authApi.me().then(r => r.data),
+    enabled: tab === 'security',
   });
 
   const updateOrg = useMutation({
@@ -57,10 +66,23 @@ export default function SettingsPage() {
 
   const handleSetup2FA = async () => {
     try {
-      const { data } = await apiClient.post('/auth/2fa/setup');
+      const { data } = await authApi.setup2fa();
       setTotpSetup(data);
-    } catch {
-      alert('Erro ao configurar 2FA.');
+      setTotpCode('');
+      setTotpError('');
+    } catch (err) {
+      alert(apiErrorMessage(err, 'Erro ao configurar 2FA.'));
+    }
+  };
+
+  const handleConfirm2FA = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await authApi.confirm2fa(totpCode);
+      setTotpSetup(null);
+      qc.invalidateQueries({ queryKey: ['me'] });
+    } catch (err) {
+      setTotpError(apiErrorMessage(err, 'Código inválido'));
     }
   };
 
@@ -177,8 +199,10 @@ export default function SettingsPage() {
             <p className="text-sm text-muted-foreground mb-4">
               Configure o TOTP (Google Authenticator, Authy) para aumentar a segurança da sua conta.
             </p>
-            {totpSetup ? (
-              <div className="space-y-3">
+            {me?.totp_enabled ? (
+              <p className="text-sm font-medium">✓ Ativo nesta conta</p>
+            ) : totpSetup ? (
+              <form onSubmit={handleConfirm2FA} className="space-y-3">
                 <p className="text-sm text-muted-foreground">Escaneie o QR code com seu aplicativo autenticador:</p>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={totpSetup.qr_code_url} alt="QR Code 2FA" className="w-48 h-48 rounded-md bg-white p-2" />
@@ -186,10 +210,29 @@ export default function SettingsPage() {
                   <p className="text-xs text-muted-foreground mb-1">Ou insira o código manualmente:</p>
                   <code className="text-sm font-mono tracking-widest">{totpSetup.secret}</code>
                 </div>
-                <button onClick={() => setTotpSetup(null)} className="text-xs text-muted-foreground hover:text-foreground">
-                  Fechar
-                </button>
-              </div>
+                <div>
+                  <label htmlFor="totp-code" className="block text-sm font-medium mb-1">Digite o código que apareceu no aplicativo</label>
+                  <input
+                    id="totp-code"
+                    value={totpCode}
+                    onChange={e => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    className="w-40 px-3 py-2 rounded-md border bg-background text-center tracking-widest font-mono focus:outline-none focus:ring-2 focus:ring-ring"
+                  />
+                  {totpError && <p className="text-destructive text-xs mt-1">{totpError}</p>}
+                </div>
+                <div className="flex items-center gap-3">
+                  <button type="submit" disabled={totpCode.length !== 6}
+                    className="px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50">
+                    Ativar 2FA
+                  </button>
+                  <button type="button" onClick={() => setTotpSetup(null)} className="text-xs text-muted-foreground hover:text-foreground">
+                    Cancelar
+                  </button>
+                </div>
+              </form>
             ) : (
               <button
                 onClick={handleSetup2FA}

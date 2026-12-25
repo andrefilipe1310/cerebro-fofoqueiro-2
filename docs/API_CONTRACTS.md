@@ -218,7 +218,7 @@ Renova o access token usando o refresh token.
 
 ### POST /api/v1/auth/2fa/setup {#auth-2fa-setup}
 
-Gera o QR code para configurar 2FA. Obrigatório no primeiro acesso de ADMIN/OPERATOR.
+Gera o QR code para configurar 2FA. Só passa a valer depois de `/2fa/confirm`.
 
 **Auth:** Bearer (access token completo)
 
@@ -226,10 +226,25 @@ Gera o QR code para configurar 2FA. Obrigatório no primeiro acesso de ADMIN/OPE
 ```json
 {
   "qr_code_url": "data:image/png;base64,...",
-  "secret": "JBSWY3DPEHPK3PXP",
-  "backup_codes": ["abc123", "def456", "..."]
+  "secret": "JBSWY3DPEHPK3PXP"
 }
 ```
+
+**Erros:** 409 (2FA já está ativo)
+
+---
+
+### POST /api/v1/auth/2fa/confirm {#auth-2fa-confirm}
+
+Liga o 2FA com o primeiro código correto.
+
+**Auth:** Bearer (access token completo)
+
+**Request Body:** `{ "totp_code": "123456" }`
+
+**Response:** 204
+
+**Erros:** 400 (código inválido ou configuração expirada), 409 (2FA já está ativo)
 
 ---
 
@@ -524,7 +539,6 @@ Retorna dados da organização atual (scoped pelo JWT). Ver entidade [organizati
 **Response 200:**
 ```json
 {
-  "id": "uuid",
   "name": "Segurança ABC Ltda",
   "slug": "seguranca-abc",
   "plan": "PRO",
@@ -664,13 +678,13 @@ Consulta logs de auditoria. Ver entidade [audit_logs](./DATA_MODEL.md#audit_logs
 
 ## 7. WebSocket — Alertas em Tempo Real {#websocket}
 
-### WS /ws/alerts {#ws-alerts}
+### WS /ws {#ws-alerts}
 
 Conexão WebSocket usando protocolo STOMP sobre SockJS.
 
-**Auth:** Token JWT passado como query param: `/ws/alerts?token=eyJ...`
+**Auth:** access token no cabeçalho `Authorization` do `CONNECT` do STOMP. Não vai na URL, que fica em logs.
 
-**Endpoint de conexão:** `wss://api.{domain}/ws/alerts`
+**Endpoint de conexão:** `https://api.{domain}/ws` (SockJS)
 
 **Tópico de assinatura (subscribe):**
 ```
@@ -695,9 +709,10 @@ Conexão WebSocket usando protocolo STOMP sobre SockJS.
 import { Client } from '@stomp/stompjs';
 
 const client = new Client({
-  brokerURL: `wss://api.domain.com/ws/alerts?token=${accessToken}`,
+  webSocketFactory: () => new SockJS('https://api.domain.com/ws'),
+  connectHeaders: { Authorization: `Bearer ${accessToken}` },
   onConnect: () => {
-    client.subscribe(`/topic/tenant/${tenantId}/alerts`, (message) => {
+    client.subscribe(`/topic/org/${orgId}/alerts`, (message) => {
       const alert = JSON.parse(message.body);
       // exibir toast, atualizar mosaico, etc.
     });

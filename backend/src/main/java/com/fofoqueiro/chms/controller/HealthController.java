@@ -29,6 +29,7 @@ public class HealthController {
     @GetMapping("/cameras/{cameraId}")
     public ResponseEntity<CameraHealthResponse> getById(@PathVariable UUID cameraId) {
         return healthStateRepository.findById(cameraId)
+                .filter(state -> state.getOrgId().equals(OrgContext.get()))
                 .map(CameraHealthResponse::from)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());

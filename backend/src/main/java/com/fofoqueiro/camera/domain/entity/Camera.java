@@ -13,6 +13,11 @@ import java.util.UUID;
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Camera {
 
+    /** Nome do vídeo no MediaMTX. */
+    public String mediaPath() {
+        return "org_" + orgId + "/camera_" + id + "/main";
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

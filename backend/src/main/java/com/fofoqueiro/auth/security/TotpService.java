@@ -1,7 +1,10 @@
 package com.fofoqueiro.auth.security;
 
 import dev.samstevens.totp.code.*;
+import dev.samstevens.totp.exceptions.QrGenerationException;
 import dev.samstevens.totp.qr.QrData;
+import dev.samstevens.totp.qr.ZxingPngQrGenerator;
+import dev.samstevens.totp.util.Utils;
 import dev.samstevens.totp.secret.DefaultSecretGenerator;
 import dev.samstevens.totp.time.SystemTimeProvider;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +30,8 @@ public class TotpService {
         return secretGenerator.generate();
     }
 
-    public String buildQrCodeUri(String secret, String email) {
+    /** Imagem do QR code como data URI, pronta para um <img>. */
+    public String buildQrCodeImage(String secret, String email) {
         QrData data = new QrData.Builder()
                 .label(email)
                 .secret(secret)
@@ -36,8 +40,12 @@ public class TotpService {
                 .digits(6)
                 .period(30)
                 .build();
-        return "otpauth://totp/" + data.getLabel() + "?secret=" + secret
-               + "&issuer=" + issuer + "&algorithm=SHA1&digits=6&period=30";
+        try {
+            ZxingPngQrGenerator generator = new ZxingPngQrGenerator();
+            return Utils.getDataUriForImage(generator.generate(data), generator.getImageMimeType());
+        } catch (QrGenerationException e) {
+            throw new IllegalStateException("Falha ao gerar QR code", e);
+        }
     }
 
     public boolean verify(String secret, String code) {

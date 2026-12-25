@@ -12,8 +12,10 @@ import com.fofoqueiro.tenant.repository.TenantRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -98,7 +100,13 @@ public class TenantService {
                 .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Organização não encontrada"));
 
         if (req.name() != null) tenant.setName(req.name());
-        if (req.domain() != null) tenant.setDomain(req.domain());
+        if (req.domain() != null) {
+            // Domínio de outra organização mostraria a tela de login dela com a marca desta
+            tenantRepository.findByDomain(req.domain()).filter(other -> !other.getId().equals(tenantId)).ifPresent(other -> {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Domínio já usado por outra organização");
+            });
+            tenant.setDomain(req.domain());
+        }
         if (req.logoUrl() != null) tenant.setLogoUrl(req.logoUrl());
         if (req.cssOverride() != null) tenant.setCssOverride(req.cssOverride());
 

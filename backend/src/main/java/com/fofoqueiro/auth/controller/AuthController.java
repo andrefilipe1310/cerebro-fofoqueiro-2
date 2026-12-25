@@ -3,6 +3,7 @@ package com.fofoqueiro.auth.controller;
 import com.fofoqueiro.auth.dto.request.LoginRequest;
 import com.fofoqueiro.auth.dto.request.RefreshRequest;
 import com.fofoqueiro.auth.dto.request.SelectOrgRequest;
+import com.fofoqueiro.auth.dto.request.TotpConfirmRequest;
 import com.fofoqueiro.auth.dto.request.TotpVerifyRequest;
 import com.fofoqueiro.auth.dto.response.AuthResponse;
 import com.fofoqueiro.auth.dto.response.TotpSetupResponse;
@@ -43,8 +44,15 @@ public class AuthController {
 
     @PostMapping("/2fa/setup")
     public ResponseEntity<TotpSetupResponse> setupTotp(@AuthenticationPrincipal String userId) {
-        UUID orgId = OrgContext.get();
-        return ResponseEntity.ok(authService.setupTotp(UUID.fromString(userId), orgId));
+        return ResponseEntity.ok(authService.setupTotp(UUID.fromString(userId)));
+    }
+
+    /** Liga o 2FA. Só depois do primeiro código correto, para ninguém se trancar fora da conta. */
+    @PostMapping("/2fa/confirm")
+    public ResponseEntity<Void> confirmTotp(@AuthenticationPrincipal String userId,
+                                            @Valid @RequestBody TotpConfirmRequest req) {
+        authService.confirmTotp(UUID.fromString(userId), req.totpCode());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/refresh")

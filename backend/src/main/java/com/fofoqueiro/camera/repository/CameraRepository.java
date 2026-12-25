@@ -4,6 +4,7 @@ import com.fofoqueiro.camera.domain.entity.Camera;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -30,4 +31,9 @@ public interface CameraRepository extends JpaRepository<Camera, UUID> {
     @Query(value = "SELECT * FROM cameras.cameras WHERE status != 'DELETED' AND rtsp_url_encrypted IS NOT NULL",
            nativeQuery = true)
     List<Camera> findAllActive();
+
+    @Modifying
+    @Query(value = "UPDATE cameras.cameras SET status = :status, updated_at = NOW() WHERE id = :id AND status != 'DELETED'",
+           nativeQuery = true)
+    void updateStatus(UUID id, String status);
 }

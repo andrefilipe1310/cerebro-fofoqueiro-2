@@ -25,6 +25,25 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+// Uma renovação por vez: o refresh token só vale uma vez, e duas renovações paralelas derrubariam a sessão
+let refreshing: Promise<string> | null = null;
+
+async function refreshSession(): Promise<string> {
+  const refreshToken = sessionStorage.getItem('refresh_token');
+  if (!refreshToken) throw new Error('No refresh token');
+
+  const { data } = await axios.post(`${BASE_URL}/api/v1/auth/refresh`, { refresh_token: refreshToken });
+  sessionStorage.setItem('access_token', data.access_token);
+  sessionStorage.setItem('refresh_token', data.refresh_token);
+  document.cookie = `access_token=${data.access_token}; path=/; SameSite=Lax`;
+  return data.access_token;
+}
+
+/** Mensagem de erro que o backend enviou, se houver. */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  return (axios.isAxiosError(error) && error.response?.data?.error?.message) || fallback;
+}
+
 // Interceptor de resposta — trata 401 e tenta refresh automático
 apiClient.interceptors.response.use(
   (response) => response,
@@ -38,17 +57,11 @@ apiClient.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const refreshToken = sessionStorage.getItem('refresh_token');
-        if (!refreshToken) throw new Error('No refresh token');
-
-        const { data } = await axios.post(`${BASE_URL}/api/v1/auth/refresh`, {
-          refresh_token: refreshToken,
-        });
-
-        sessionStorage.setItem('access_token', data.access_token);
+        refreshing ??= refreshSession().finally(() => { refreshing = null; });
+        const accessToken = await refreshing;
 
         if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${data.access_token}`;
+          originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         }
 
         return apiClient(originalRequest);

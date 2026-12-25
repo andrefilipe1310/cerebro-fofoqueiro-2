@@ -12,10 +12,13 @@ export const authApi = {
     apiClient.post<LoginResponse>('/auth/2fa/verify', { temp_token: tempToken, totp_code: totpCode }),
 
   setup2fa: () =>
-    apiClient.post<{ qr_code_url: string; secret: string; backup_codes: string[] }>('/auth/2fa/setup'),
+    apiClient.post<{ qr_code_url: string; secret: string }>('/auth/2fa/setup'),
+
+  confirm2fa: (totpCode: string) =>
+    apiClient.post('/auth/2fa/confirm', { totp_code: totpCode }),
 
   refresh: (refreshToken: string) =>
-    apiClient.post<{ access_token: string; expires_in: number }>('/auth/refresh', {
+    apiClient.post<{ access_token: string; refresh_token: string; expires_in: number }>('/auth/refresh', {
       refresh_token: refreshToken,
     }),
 

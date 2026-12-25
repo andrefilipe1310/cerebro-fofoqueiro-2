@@ -6,7 +6,7 @@ import com.fofoqueiro.alert.domain.enums.AlertStatus;
 import com.fofoqueiro.alert.domain.enums.AlertType;
 import com.fofoqueiro.alert.dto.response.AlertResponse;
 import com.fofoqueiro.alert.repository.AlertRepository;
-import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -24,15 +24,6 @@ public class AlertService {
 
     private final AlertRepository alertRepository;
     private final AlertBroadcastService broadcastService;
-    private final EntityManager em;
-
-    private void setRls(UUID orgId) {
-        if (orgId != null) {
-            em.createNativeQuery("SELECT set_config('app.current_org_id', :tid, true)")
-              .setParameter("tid", orgId.toString())
-              .getSingleResult();
-        }
-    }
 
     @Transactional
     public AlertResponse create(UUID cameraId, UUID orgId, AlertType type,
@@ -40,7 +31,6 @@ public class AlertService {
         if (alertRepository.findBySourceEventId(sourceEventId).isPresent()) {
             return null;
         }
-        setRls(orgId);
         Alert alert = Alert.builder()
                 .cameraId(cameraId)
                 .orgId(orgId)
@@ -57,10 +47,9 @@ public class AlertService {
 
     @Transactional
     public AlertResponse acknowledge(UUID alertId, UUID userId, UUID orgId) {
-        setRls(orgId);
         Alert alert = alertRepository.findById(alertId)
                 .filter(a -> a.getOrgId().equals(orgId))
-                .orElseThrow(() -> new RuntimeException("Alert not found"));
+                .orElseThrow(() -> new EntityNotFoundException("Alerta não encontrado"));
         alert.setStatus(AlertStatus.ACKNOWLEDGED);
         alert.setAcknowledgedBy(userId);
         alert.setAcknowledgedAt(OffsetDateTime.now());
@@ -69,7 +58,6 @@ public class AlertService {
 
     @Transactional(readOnly = true)
     public Page<AlertResponse> findByOrg(UUID orgId, AlertStatus status, Pageable pageable) {
-        setRls(orgId);
         if (status != null) {
             return alertRepository.findByOrgIdAndStatus(orgId, status, pageable)
                     .map(AlertResponse::from);

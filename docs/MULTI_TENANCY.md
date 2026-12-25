@@ -132,13 +132,13 @@ JwtAuthFilter
   → OrgContext.set(UUID.fromString(orgId))
         │
         ▼
-Service método executa
-  → em qualquer query que precise de RLS:
-    SET LOCAL app.current_org_id = '<uuid>'
+OrgTransactionConfig, no início de toda transação
+  → set_config('app.current_org_id', '<uuid>', true)
         │
         ▼
 PostgreSQL RLS Policy:
-  USING (org_id = current_setting('app.current_org_id', TRUE)::UUID)
+  sem organização definida (tarefas internas, eventos): não filtra
+  com organização: só linhas em que org_id é o dela
 ```
 
 ### 3.4 Implementação Spring Boot
@@ -153,19 +153,15 @@ public final class OrgContext {
     public static void clear() { CURRENT.remove(); }
 }
 
-// JwtAuthFilter.java — extrai orgId do JWT e configura contexto
-@Override
-protected void doFilterInternal(...) {
-    Claims claims = jwtService.validateAndExtractClaims(token);
-    String orgId = claims.get("orgId", String.class);
-    if (orgId != null) {
-        OrgContext.set(UUID.fromString(orgId));
-    }
-    try {
-        chain.doFilter(request, response);
-    } finally {
-        OrgContext.clear(); // SEMPRE limpar após request
-    }
+// JwtAuthFilter.java — configura o contexto a partir do access token
+jwtAuthenticator.authenticate(request.getHeader("Authorization")).ifPresent(authentication -> {
+    OrgContext.set(JwtAuthenticator.orgIdOf(authentication));
+    SecurityContextHolder.getContext().setAuthentication(authentication);
+});
+try {
+    chain.doFilter(request, response);
+} finally {
+    OrgContext.clear(); // SEMPRE limpar após request
 }
 ```
 
@@ -177,15 +173,12 @@ protected void doFilterInternal(...) {
 -- Habilitar RLS na tabela
 ALTER TABLE cameras.cameras ENABLE ROW LEVEL SECURITY;
 
--- Política usando org_id
+-- O usuário do backend é dono das tabelas; sem FORCE o RLS não valeria para ele
+ALTER TABLE cameras.cameras FORCE ROW LEVEL SECURITY;
+
 CREATE POLICY org_isolation_cameras ON cameras.cameras
-    AS PERMISSIVE FOR ALL
-    USING (
-        org_id = current_setting('app.current_org_id', TRUE)::UUID
-    )
-    WITH CHECK (
-        org_id = current_setting('app.current_org_id', TRUE)::UUID
-    );
+    USING (NULLIF(current_setting('app.current_org_id', TRUE), '') IS NULL
+           OR org_id = NULLIF(current_setting('app.current_org_id', TRUE), '')::UUID);
 ```
 
 **RLS aplicada em todas as tabelas com org_id:**
@@ -193,7 +186,7 @@ CREATE POLICY org_isolation_cameras ON cameras.cameras
 - `health.camera_health_state`, `health.health_events`
 - `recordings.recordings`
 - `alerts.alerts`
-- `audit.audit_logs` (sem RLS — imutável por design)
+- `audit.audit_logs`
 
 > **Nota:** `auth.users` **não tem RLS** — a coluna `org_id` foi removida dela (agora em `user_memberships`). A isolation de users ocorre pela membership.
 

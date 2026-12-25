@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { authApi } from '@/lib/api/auth';
+import { apiErrorMessage } from '@/lib/api/client';
 
 export default function TwoFactorPage() {
   const router = useRouter();
@@ -17,13 +18,21 @@ export default function TwoFactorPage() {
     try {
       const tempToken = sessionStorage.getItem('temp_token') ?? '';
       const { data } = await authApi.verify2fa(tempToken, code);
+      sessionStorage.removeItem('temp_token');
+
+      if (data.requires_org_selection) {
+        sessionStorage.setItem('pending_orgs', JSON.stringify(data.orgs));
+        sessionStorage.setItem('pending_temp_token', data.temp_token ?? '');
+        router.push('/workspace');
+        return;
+      }
+
       sessionStorage.setItem('access_token', data.access_token);
       if (data.refresh_token) sessionStorage.setItem('refresh_token', data.refresh_token);
-      sessionStorage.removeItem('temp_token');
       document.cookie = `access_token=${data.access_token}; path=/; SameSite=Lax`;
       router.push('/workspace');
-    } catch {
-      setError('Código inválido. Tente novamente.');
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Código inválido. Tente novamente.'));
     } finally {
       setLoading(false);
     }

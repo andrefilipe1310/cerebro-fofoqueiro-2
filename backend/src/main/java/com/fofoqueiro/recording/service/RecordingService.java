@@ -6,7 +6,7 @@ import com.fofoqueiro.recording.dto.response.DownloadUrlResponse;
 import com.fofoqueiro.recording.dto.response.RecordingResponse;
 import com.fofoqueiro.recording.dto.response.TimelineResponse;
 import com.fofoqueiro.recording.repository.RecordingRepository;
-import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -29,26 +29,15 @@ public class RecordingService {
 
     private final RecordingRepository recordingRepository;
     private final R2StorageService r2StorageService;
-    private final EntityManager em;
-
-    private void setRls(UUID orgId) {
-        if (orgId != null) {
-            em.createNativeQuery("SELECT set_config('app.current_org_id', :tid, true)")
-              .setParameter("tid", orgId.toString())
-              .getSingleResult();
-        }
-    }
 
     @Transactional(readOnly = true)
     public Page<RecordingResponse> findByOrg(UUID orgId, Pageable pageable) {
-        setRls(orgId);
         return recordingRepository.findByOrgId(orgId, pageable).map(RecordingResponse::from);
     }
 
     @Transactional(readOnly = true)
     public TimelineResponse findTimeline(UUID cameraId, UUID orgId,
                                          OffsetDateTime from, OffsetDateTime to) {
-        setRls(orgId);
         List<Recording> segments = recordingRepository.findTimeline(cameraId, orgId, from, to);
         List<TimelineResponse.GapResponse> gaps = new ArrayList<>();
 
@@ -72,10 +61,9 @@ public class RecordingService {
 
     @Transactional(readOnly = true)
     public DownloadUrlResponse findDownloadUrl(UUID recordingId, UUID orgId) {
-        setRls(orgId);
         Recording recording = recordingRepository.findById(recordingId)
                 .filter(r -> r.getOrgId().equals(orgId))
-                .orElseThrow(() -> new RuntimeException("Recording not found"));
+                .orElseThrow(() -> new EntityNotFoundException("Gravação não encontrada"));
         String url = r2StorageService.generatePresignedDownloadUrl(recording.getR2Key(), Duration.ofHours(1));
         return new DownloadUrlResponse(url, OffsetDateTime.now().plusHours(1));
     }
@@ -83,7 +71,6 @@ public class RecordingService {
     @Transactional
     public void registerRecording(JsonNode node) {
         UUID orgId = UUID.fromString(node.get("orgId").asText());
-        setRls(orgId);
         recordingRepository.save(Recording.builder()
                 .orgId(orgId)
                 .cameraId(UUID.fromString(node.get("cameraId").asText()))
@@ -103,7 +90,6 @@ public class RecordingService {
                 .map(r -> r.getOrgId())
                 .distinct()
                 .forEach(orgId -> {
-                    setRls(orgId);
                     OffsetDateTime cutoff = OffsetDateTime.now().minusDays(30);
                     List<Recording> expired = recordingRepository.findExpiredRecordings(orgId, cutoff);
                     for (Recording r : expired) {
@@ -116,10 +102,9 @@ public class RecordingService {
 
     @Transactional
     public void delete(UUID recordingId, UUID orgId) {
-        setRls(orgId);
         Recording recording = recordingRepository.findById(recordingId)
                 .filter(r -> r.getOrgId().equals(orgId))
-                .orElseThrow(() -> new RuntimeException("Recording not found"));
+                .orElseThrow(() -> new EntityNotFoundException("Gravação não encontrada"));
         r2StorageService.deleteObject(recording.getR2Key());
         recordingRepository.delete(recording);
     }

@@ -45,12 +45,15 @@ export default function AlertsPage() {
     const wsUrl = (process.env.NEXT_PUBLIC_WS_URL ?? 'http://localhost:8000/ws')
       .replace(/^ws:\/\//, 'http://')
       .replace(/^wss:\/\//, 'https://');
-    const token = sessionStorage.getItem('access_token') ?? '';
 
     const client = new Client({
       webSocketFactory: () => {
         const SockJS = require('sockjs-client');
-        return new SockJS(`${wsUrl}?token=${token}`);
+        return new SockJS(wsUrl);
+      },
+      // Lido a cada conexão: o token muda quando a sessão é renovada
+      beforeConnect: () => {
+        client.connectHeaders = { Authorization: `Bearer ${sessionStorage.getItem('access_token') ?? ''}` };
       },
       reconnectDelay: 5000,
       onConnect: () => {

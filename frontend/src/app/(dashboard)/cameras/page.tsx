@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Pencil, Trash2, Wifi, WifiOff, MapPin, Signal } from 'lucide-react';
-import { apiClient } from '@/lib/api/client';
+import { apiClient, apiErrorMessage } from '@/lib/api/client';
 import type { Camera } from '@/types';
 
 interface Page<T> { content: T[]; totalElements: number; }
@@ -12,7 +12,7 @@ interface CreateCameraForm {
   name: string; rtspUrl: string; locationId: string; lat: string; lng: string; ptzEnabled: boolean;
 }
 
-interface TestResult { reachable: boolean; error?: string; }
+interface TestResult { reachable: boolean; error?: string; warning?: string; }
 
 function parseGoogleMapsInput(input: string): { lat: string; lng: string } | null {
   const s = input.trim();
@@ -43,6 +43,7 @@ export default function CamerasPage() {
   const { data, isLoading } = useQuery<Page<Camera>>({
     queryKey: ['cameras'],
     queryFn: () => apiClient.get('/cameras').then(r => r.data),
+    refetchInterval: 15_000,  // o estado da câmera é medido a cada 30 s
   });
 
   const createCamera = useMutation({
@@ -83,6 +84,8 @@ export default function CamerasPage() {
     setForm({ name: '', rtspUrl: '', locationId: '', lat: '', lng: '', ptzEnabled: false });
     setMapInput('');
     setMapInputError(false);
+    createCamera.reset();
+    updateCamera.reset();
   };
 
   const handleMapInput = (value: string) => {
@@ -121,6 +124,7 @@ export default function CamerasPage() {
   };
 
   const cameras = data?.content ?? [];
+  const saveError = editingCamera ? updateCamera.error : createCamera.error;
 
   return (
     <div>
@@ -234,8 +238,8 @@ export default function CamerasPage() {
                 <p className={`text-lg font-semibold mb-1 ${testResult.reachable ? 'text-green-600' : 'text-red-600'}`}>
                   {testResult.reachable ? 'Conexão OK' : 'Falha na conexão'}
                 </p>
-                {testResult.error && (
-                  <p className="text-sm text-muted-foreground mt-2 break-all">{testResult.error}</p>
+                {(testResult.error || testResult.warning) && (
+                  <p className="text-sm text-muted-foreground mt-2 break-words">{testResult.error || testResult.warning}</p>
                 )}
                 <div className="flex gap-2 mt-5">
                   <button onClick={() => setTestResult(null)}
@@ -299,6 +303,7 @@ export default function CamerasPage() {
                 <input type="checkbox" checked={form.ptzEnabled} onChange={e => setForm(f => ({ ...f, ptzEnabled: e.target.checked }))} />
                 PTZ habilitado
               </label>
+              {saveError && <p className="text-destructive text-sm">{apiErrorMessage(saveError, 'Não foi possível salvar a câmera.')}</p>}
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => { setShowModal(false); setEditingCamera(null); resetForm(); }}
                   className="flex-1 py-2 rounded-md border text-sm hover:bg-accent">Cancelar</button>

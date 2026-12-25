@@ -47,6 +47,10 @@ public class User {
     @Column(nullable = false)
     private boolean active;
 
+    /** Administra a plataforma inteira. Só muda por SQL, nunca pela API. */
+    @Column(name = "platform_admin", nullable = false)
+    private boolean platformAdmin;
+
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
     private Set<UserMembership> memberships = new HashSet<>();

@@ -42,29 +42,34 @@ Documentos relacionados:
 
 ### 1.2 2FA — TOTP (Time-Based One-Time Password)
 
-| Role | 2FA Obrigatório |
-|---|---|
-| ADMIN | ✅ Sim — bloqueado até configurar |
-| OPERATOR | ✅ Sim — bloqueado até configurar |
-| VIEWER | ⚠️ Opcional — recomendado mas não obrigatório |
+**Hoje o 2FA é opcional para todos.** Tornar obrigatório para ADMIN e OPERATOR, criar códigos de backup e criptografar o `totp_secret` no banco ainda não foi feito. Sem código de backup, quem perde o celular depende de alguém desligar o 2FA direto no banco.
 
-**Fluxo de setup:**
+**Como ligar:** Configurações, aba de segurança.
 
 ```
-1. Usuário faz login com email/senha → recebe access_token temporário
-2. Frontend detecta totp_enabled = false + role = ADMIN/OPERATOR
-3. Frontend redireciona para /setup-2fa
-4. POST /api/v1/auth/2fa/setup → retorna QR code + secret + 8 backup codes
-5. Usuário escaneia QR com Google Authenticator / Authy
-6. Usuário confirma com código de teste: POST /api/v1/auth/2fa/confirm {code: "123456"}
-7. Backend seta totp_enabled = true, armazena totp_secret (AES-256 no banco)
-8. Usuário recebe access_token completo e pode acessar o sistema
+1. POST /api/v1/auth/2fa/setup   → QR code e segredo, guardados por 10 minutos; nada muda na conta
+2. Usuário escaneia com Google Authenticator / Authy
+3. POST /api/v1/auth/2fa/confirm → com o código correto, o 2FA passa a valer
 ```
 
-**Códigos de backup:**
-- 8 códigos de uso único armazenados hasheados (bcrypt) no banco
-- Cada código é invalidado após uso
-- Usuário pode regenerar os códigos (invalida os anteriores)
+**Regras no login:**
+- O token temporário diz qual etapa autoriza (código ou escolha de organização) e não serve para a outra nem como sessão
+- 5 erros de senha ou de código bloqueiam a conta por 15 minutos
+- Cada código vale uma vez
+
+### 1.3 Quem administra a plataforma
+
+ADMIN administra só a própria organização. Listar e criar organizações (`/api/v1/admin/organizations`) exige `auth.users.platform_admin = true`, que só muda por SQL.
+
+### 1.4 Alertas em tempo real
+
+O cliente envia o access token no cabeçalho `Authorization` do `CONNECT` do STOMP, nunca na URL. Só pode assinar `/topic/org/{sua organização}/alerts` e não pode enviar mensagens. O token é conferido na conexão: uma aba já aberta continua recebendo alertas até desconectar.
+
+### 1.5 Vídeo e endereço das câmeras
+
+- O token de vídeo só lê a câmera para a qual foi criado, nunca publica
+- Excluir uma câmera remove o vídeo do MediaMTX na hora
+- O endereço precisa ser `rtsp://` ou `rtsps://` e não pode apontar para o próprio servidor
 
 ---
 

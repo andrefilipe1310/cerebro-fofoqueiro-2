@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { authApi } from '@/lib/api/auth';
+import { apiErrorMessage } from '@/lib/api/client';
 
 const schema = z.object({
   email: z.string().email('Email inválido'),
@@ -49,9 +50,8 @@ export default function LoginPage() {
       document.cookie = `access_token=${authData.access_token}; path=/; SameSite=Lax`;
 
       router.push('/workspace');
-    } catch (err: unknown) {
-      const e = err as { response?: { data?: { message?: string } } };
-      setError(e?.response?.data?.message ?? 'Credenciais inválidas');
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Credenciais inválidas'));
     } finally {
       setLoading(false);
     }

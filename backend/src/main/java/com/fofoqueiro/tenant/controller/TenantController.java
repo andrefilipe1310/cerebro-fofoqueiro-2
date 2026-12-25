@@ -2,6 +2,7 @@ package com.fofoqueiro.tenant.controller;
 
 import com.fofoqueiro.tenant.dto.request.CreateTenantRequest;
 import com.fofoqueiro.tenant.dto.request.UpdateTenantRequest;
+import com.fofoqueiro.tenant.dto.response.OrgBrandingResponse;
 import com.fofoqueiro.tenant.dto.response.TenantResponse;
 import com.fofoqueiro.shared.security.OrgContext;
 import com.fofoqueiro.tenant.service.TenantService;
@@ -35,23 +36,23 @@ public class TenantController {
 
     /** Endpoint público para resolução de white-label — sem autenticação */
     @GetMapping("/api/v1/organizations/config")
-    public ResponseEntity<TenantResponse> getOrgConfig(
+    public ResponseEntity<OrgBrandingResponse> getOrgConfig(
             @RequestParam(required = false) String domain,
             @RequestParam(required = false) String slug) {
         if (slug != null && !slug.isBlank()) {
-            return ResponseEntity.ok(tenantService.findBySlug(slug));
+            return ResponseEntity.ok(OrgBrandingResponse.from(tenantService.findBySlug(slug)));
         }
-        return ResponseEntity.ok(tenantService.findByDomain(domain != null ? domain : ""));
+        return ResponseEntity.ok(OrgBrandingResponse.from(tenantService.findByDomain(domain != null ? domain : "")));
     }
 
     @GetMapping("/api/v1/admin/organizations")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
     public ResponseEntity<List<TenantResponse>> listAll() {
         return ResponseEntity.ok(tenantService.listAll());
     }
 
     @PostMapping("/api/v1/admin/organizations")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
     public ResponseEntity<TenantResponse> create(@Valid @RequestBody CreateTenantRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(tenantService.create(req));
     }

@@ -17,7 +17,7 @@ import com.fofoqueiro.auth.repository.RefreshTokenRepository;
 import com.fofoqueiro.auth.repository.UserMembershipRepository;
 import com.fofoqueiro.auth.repository.UserRepository;
 import com.fofoqueiro.shared.security.JwtService;
-import com.fofoqueiro.shared.security.OrgContext;
+import com.fofoqueiro.shared.security.JwtService.LoginStep;
 import com.fofoqueiro.auth.security.TotpService;
 import io.jsonwebtoken.Claims;
 import jakarta.persistence.EntityManager;
@@ -25,9 +25,11 @@ import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.security.MessageDigest;
 import java.time.OffsetDateTime;
@@ -38,6 +40,8 @@ import java.util.concurrent.TimeUnit;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+
+    private static final String TOTP_SETUP_KEY = "totp_setup:";
 
     private final UserRepository userRepository;
     private final UserMembershipRepository membershipRepository;
@@ -51,95 +55,76 @@ public class AuthService {
     @PersistenceContext
     private EntityManager em;
 
-    @Transactional
+    /** O contador de tentativas precisa ser gravado mesmo quando o login é recusado. */
+    @Transactional(noRollbackFor = AuthException.class)
     public AuthResponse login(LoginRequest req) {
         User user = userRepository.findByEmail(req.email())
                 .orElseThrow(() -> new AuthException("Credenciais inválidas"));
-
-        if (!user.isActive()) throw new AuthException("Conta desativada");
-
-        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(OffsetDateTime.now())) {
-            throw new AuthException("Conta bloqueada temporariamente. Tente novamente mais tarde.");
-        }
+        requireUnlocked(user);
 
         if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
             userRepository.recordFailedAttempt(user.getId());
             throw new AuthException("Credenciais inválidas");
         }
 
-        userRepository.recordSuccessfulLogin(user.getId(), OffsetDateTime.now());
-
-        List<UserMembership> memberships = membershipRepository.findActiveByUserId(user.getId());
-        if (memberships.isEmpty()) throw new AuthException("Sem acesso a nenhuma organização");
-
         if (user.isTotpEnabled()) {
-            // Guarda lista de memberships no Redis para retomar após TOTP (TTL 5min)
-            storePendingMemberships(user.getId(), memberships);
-            return AuthResponse.pending2fa(jwtService.generateTempToken(user.getId()), user.getId());
+            // O contador só zera depois do código, senão quem tem a senha testaria códigos sem limite
+            return AuthResponse.pending2fa(jwtService.generateTempToken(user.getId(), LoginStep.TOTP), user.getId());
         }
 
-        return resolveOrgsResponse(user, memberships);
+        return completeLogin(user);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = AuthException.class)
     public AuthResponse verifyTotp(TotpVerifyRequest req) {
-        Claims claims;
-        try {
-            claims = jwtService.validateAndExtractClaims(req.tempToken());
-        } catch (Exception e) {
-            throw new AuthException("Token temporário inválido ou expirado");
-        }
-
-        if (!"pending".equals(claims.get("type", String.class))) {
-            throw new AuthException("Token inválido");
-        }
-
-        UUID userId = UUID.fromString(claims.getSubject());
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new AuthException("Usuário não encontrado"));
+        User user = userFromTempToken(req.tempToken(), LoginStep.TOTP);
+        requireUnlocked(user);
 
         if (!totpService.verify(user.getTotpSecret(), req.totpCode())) {
-            throw new AuthException("Código TOTP inválido");
+            userRepository.recordFailedAttempt(user.getId());
+            throw new AuthException("Código inválido");
+        }
+        // Cada código vale uma vez; 2 minutos cobrem a janela em que ele ainda seria aceito
+        if (!Boolean.TRUE.equals(redisTemplate.opsForValue()
+                .setIfAbsent("totp_used:" + user.getId() + ":" + req.totpCode(), "1", 2, TimeUnit.MINUTES))) {
+            throw new AuthException("Código já usado. Aguarde o próximo.");
         }
 
-        List<UserMembership> memberships = membershipRepository.findActiveByUserId(userId);
-        if (memberships.isEmpty()) throw new AuthException("Sem acesso a nenhuma organização");
-
-        return resolveOrgsResponse(user, memberships);
+        return completeLogin(user);
     }
 
     /** Chamado quando usuário tem múltiplas orgs e seleciona uma no picker */
     @Transactional
     public AuthResponse selectOrg(SelectOrgRequest req) {
-        Claims claims;
-        try {
-            claims = jwtService.validateAndExtractClaims(req.tempToken());
-        } catch (Exception e) {
-            throw new AuthException("Token temporário inválido ou expirado");
-        }
-
-        if (!"pending".equals(claims.get("type", String.class))) {
-            throw new AuthException("Token inválido para seleção de organização");
-        }
-
-        UUID userId = UUID.fromString(claims.getSubject());
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new AuthException("Usuário não encontrado"));
-
-        UserMembership membership = membershipRepository.findActiveByUserIdAndOrgId(userId, req.orgId())
+        User user = userFromTempToken(req.tempToken(), LoginStep.ORG_SELECTION);
+        UserMembership membership = membershipRepository.findActiveByUserIdAndOrgId(user.getId(), req.orgId())
                 .orElseThrow(() -> new AuthException("Organização inválida ou sem permissão"));
 
         return issueTokens(user, membership);
     }
 
-    @Transactional
-    public TotpSetupResponse setupTotp(UUID userId, UUID orgId) {
-        setRls(orgId);
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new AuthException("Usuário não encontrado"));
+    /** Gera o segredo, mas só liga o 2FA em {@link #confirmTotp}. */
+    @Transactional(readOnly = true)
+    public TotpSetupResponse setupTotp(UUID userId) {
+        User user = requireActiveUser(userId);
+        requireTotpDisabled(user);
         String secret = totpService.generateSecret();
+        redisTemplate.opsForValue().set(TOTP_SETUP_KEY + userId, secret, 10, TimeUnit.MINUTES);
+        return new TotpSetupResponse(secret, totpService.buildQrCodeImage(secret, user.getEmail()));
+    }
+
+    @Transactional
+    public void confirmTotp(UUID userId, String code) {
+        requireTotpDisabled(requireActiveUser(userId));
+        String secret = redisTemplate.opsForValue().get(TOTP_SETUP_KEY + userId);
+        if (secret == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Configuração expirada. Gere um novo QR code.");
+        }
+        if (!totpService.verify(secret, code)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código inválido");
+        }
         userRepository.enableTotp(userId, secret);
-        return new TotpSetupResponse(secret, totpService.buildQrCodeUri(secret, user.getEmail()));
+        redisTemplate.delete(TOTP_SETUP_KEY + userId);
     }
 
     @Transactional
@@ -148,8 +133,7 @@ public class AuthService {
         RefreshToken stored = refreshTokenRepository.findValidByTokenHash(tokenHash)
                 .orElseThrow(() -> new AuthException("Refresh token inválido ou expirado"));
 
-        User user = userRepository.findById(stored.getUserId())
-                .orElseThrow(() -> new AuthException("Usuário não encontrado"));
+        User user = requireActiveUser(stored.getUserId());
 
         refreshTokenRepository.revokeByTokenHash(tokenHash);
 
@@ -183,7 +167,6 @@ public class AuthService {
     }
 
     public UserResponse getMe(UUID userId, UUID orgId) {
-        setRls(orgId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AuthException("Usuário não encontrado"));
         UserMembership membership = membershipRepository.findActiveByUserIdAndOrgId(userId, orgId)
@@ -193,13 +176,48 @@ public class AuthService {
 
     // ─── Privados ──────────────────────────────────────────────────────────────
 
-    private AuthResponse resolveOrgsResponse(User user, List<UserMembership> memberships) {
+    private User requireActiveUser(UUID userId) {
+        return userRepository.findById(userId)
+                .filter(User::isActive)
+                .orElseThrow(() -> new AuthException("Usuário não encontrado"));
+    }
+
+    private void requireUnlocked(User user) {
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(OffsetDateTime.now())) {
+            throw new AuthException("Conta bloqueada temporariamente. Tente novamente mais tarde.");
+        }
+    }
+
+    private void requireTotpDisabled(User user) {
+        if (user.isTotpEnabled()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "2FA já está ativo nesta conta");
+        }
+    }
+
+    private User userFromTempToken(String tempToken, LoginStep expectedStep) {
+        Claims claims;
+        try {
+            claims = jwtService.validateAndExtractClaims(tempToken);
+        } catch (Exception e) {
+            throw new AuthException("Token temporário inválido ou expirado");
+        }
+        if (!expectedStep.name().equals(claims.get("step", String.class))) {
+            throw new AuthException("Token inválido para esta etapa do login");
+        }
+        return requireActiveUser(UUID.fromString(claims.getSubject()));
+    }
+
+    private AuthResponse completeLogin(User user) {
+        List<UserMembership> memberships = membershipRepository.findActiveByUserId(user.getId());
+        if (memberships.isEmpty()) throw new AuthException("Sem acesso a nenhuma organização");
+        userRepository.recordSuccessfulLogin(user.getId(), OffsetDateTime.now());
+
         if (memberships.size() == 1) {
             return issueTokens(user, memberships.get(0));
         }
         // Múltiplas orgs: busca dados das orgs para o picker (cross-schema read grant aplicado em V3)
         List<OrgOption> orgs = loadOrgOptions(memberships);
-        return AuthResponse.pendingOrgSelection(jwtService.generateTempToken(user.getId()), user.getId(), orgs);
+        return AuthResponse.pendingOrgSelection(jwtService.generateTempToken(user.getId(), LoginStep.ORG_SELECTION), user.getId(), orgs);
     }
 
     @SuppressWarnings("unchecked")
@@ -225,8 +243,6 @@ public class AuthService {
     }
 
     private AuthResponse issueTokens(User user, UserMembership membership) {
-        setRls(membership.getOrgId());
-
         String accessToken = jwtService.generateAccessToken(user, membership.getOrgId(), membership.getRole().name());
         String rawRefresh  = UUID.randomUUID().toString();
         String tokenHash   = hashToken(rawRefresh);
@@ -249,26 +265,12 @@ public class AuthService {
         );
     }
 
-    private void storePendingMemberships(UUID userId, List<UserMembership> memberships) {
-        // Apenas armazena flag no Redis — memberships são carregadas fresh do DB no verifyTotp
-        // (já que o DB é fonte da verdade e o TTL garante expiração)
-        redisTemplate.opsForValue().set("pending_2fa:" + userId, "1", 5, TimeUnit.MINUTES);
-    }
-
     private void publishAuthEvent(User user, UserMembership membership, String eventType) {
         eventPublisher.publish("auth.events", eventType, Map.of(
                 "userId", user.getId().toString(),
                 "orgId", membership.getOrgId().toString(),
                 "email", user.getEmail(),
                 "role", membership.getRole().name()));
-    }
-
-    private void setRls(UUID orgId) {
-        if (orgId != null) {
-            em.createNativeQuery("SELECT set_config('app.current_org_id', :oid, true)")
-              .setParameter("oid", orgId.toString())
-              .getSingleResult();
-        }
     }
 
     private String hashToken(String token) {

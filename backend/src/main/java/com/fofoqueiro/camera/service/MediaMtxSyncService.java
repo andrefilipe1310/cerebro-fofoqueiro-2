@@ -1,14 +1,28 @@
+// @path backend/src/main/java/com/fofoqueiro/camera/service/MediaMtxSyncService.java
+// @owner backend/camera
+// @responsibility Mantém no MediaMTX um vídeo registrado por câmera ativa
+// @see docs/MEDIA_PIPELINE.md
 package com.fofoqueiro.camera.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fofoqueiro.camera.domain.entity.Camera;
 import com.fofoqueiro.camera.repository.CameraRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
 
+import java.net.URI;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -16,16 +30,71 @@ import java.util.List;
 public class MediaMtxSyncService {
 
     private final CameraRepository cameraRepository;
-    private final CameraService cameraService;
+    private final EncryptionService encryptionService;
+    private final RestTemplate restTemplate;
+
+    @Value("${mediamtx.api-url:http://mediamtx:9997}")
+    private String mediamtxApiUrl;
 
     @EventListener(ApplicationReadyEvent.class)
-    public void syncAllCamerasToMediaMtx() {
+    public void registerAll() {
         List<Camera> cameras = cameraRepository.findAllActive();
-        log.info("Sincronizando {} câmeras no MediaMTX após startup", cameras.size());
-        for (Camera camera : cameras) {
-            String path = String.format("org_%s/camera_%s/main",
-                    camera.getOrgId(), camera.getId());
-            cameraService.registerRtspSourceInMediaMtx(path, camera);
+        log.info("Registrando {} câmeras no MediaMTX", cameras.size());
+        cameras.forEach(this::register);
+    }
+
+    /** O MediaMTX guarda os registros só em memória: se ele reiniciar, todas as câmeras somem. */
+    @Scheduled(fixedDelayString = "${mediamtx.resync-interval-ms:30000}", initialDelayString = "${mediamtx.resync-interval-ms:30000}")
+    public void registerMissing() {
+        Set<String> registered;
+        try {
+            registered = registeredPaths();
+        } catch (RestClientException e) {
+            log.warn("MediaMTX indisponível: {}", e.getMessage());
+            return;
         }
+        cameraRepository.findAllActive().stream()
+                .filter(camera -> !registered.contains(camera.mediaPath()))
+                .forEach(this::register);
+    }
+
+    public void register(Camera camera) {
+        if (camera.getRtspUrlEncrypted() == null) return;
+        unregister(camera);
+        try {
+            restTemplate.postForEntity(pathUri("add", camera),
+                    Map.of("source", encryptionService.decrypt(camera.getRtspUrlEncrypted()), "sourceOnDemand", false),
+                    String.class);
+            log.info("Câmera registrada no MediaMTX: {}", camera.mediaPath());
+        } catch (RestClientException e) {
+            log.warn("Falha ao registrar {} no MediaMTX: {}", camera.mediaPath(), e.getMessage());
+        }
+    }
+
+    public void unregister(Camera camera) {
+        try {
+            restTemplate.delete(pathUri("delete", camera));
+        } catch (HttpClientErrorException.NotFound e) {
+            // Já não estava registrada
+        } catch (RestClientException e) {
+            log.warn("Falha ao remover {} do MediaMTX: {}", camera.mediaPath(), e.getMessage());
+        }
+    }
+
+    private Set<String> registeredPaths() {
+        Set<String> names = new HashSet<>();
+        int pages = 1;
+        for (int page = 0; page < pages; page++) {
+            JsonNode body = restTemplate.getForObject(
+                    mediamtxApiUrl + "/v3/config/paths/list?itemsPerPage=1000&page=" + page, JsonNode.class);
+            if (body == null) break;
+            pages = body.path("pageCount").asInt(1);
+            body.path("items").forEach(item -> names.add(item.path("name").asText()));
+        }
+        return names;
+    }
+
+    private URI pathUri(String operation, Camera camera) {
+        return URI.create(mediamtxApiUrl + "/v3/config/paths/" + operation + "/" + camera.mediaPath().replace("/", "%2F"));
     }
 }

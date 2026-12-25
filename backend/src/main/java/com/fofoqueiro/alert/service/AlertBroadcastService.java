@@ -1,5 +1,6 @@
 package com.fofoqueiro.alert.service;
 
+import com.fofoqueiro.alert.config.AlertTopic;
 import com.fofoqueiro.alert.domain.entity.Alert;
 import com.fofoqueiro.alert.dto.response.AlertResponse;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +18,7 @@ public class AlertBroadcastService {
     public void broadcast(Alert alert) {
         try {
             AlertResponse response = AlertResponse.from(alert);
-            String destination = "/topic/org/" + alert.getOrgId() + "/alerts";
+            String destination = AlertTopic.of(alert.getOrgId());
             messagingTemplate.convertAndSend(destination, response);
             log.debug("Alert broadcast to {}", destination);
         } catch (Exception e) {

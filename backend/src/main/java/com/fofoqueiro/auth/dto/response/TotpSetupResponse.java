@@ -4,5 +4,5 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 public record TotpSetupResponse(
         String secret,
-        @JsonProperty("qr_code_uri") String qrCodeUri
+        @JsonProperty("qr_code_url") String qrCodeUrl
 ) {}
