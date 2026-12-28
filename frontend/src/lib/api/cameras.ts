@@ -11,9 +11,9 @@ export const camerasApi = {
   create: (input: CameraInput) => apiClient.post<Camera>('/cameras', input).then((r) => r.data),
   update: (id: string, input: CameraInput) => apiClient.put<Camera>(`/cameras/${id}`, input).then((r) => r.data),
   remove: (id: string) => apiClient.delete(`/cameras/${id}`),
-  /** O endereço vale 12 horas. Espera pouco, para o vídeo voltar logo com o último guardado. */
+  /** O endereço vale 12 horas: o último guardado ainda abre o vídeo com o servidor parado. */
   streamUrls: (id: string) =>
-    lastKnown(`stream:${id}`, () => apiClient.get<StreamUrls>(`/cameras/${id}/stream-url`, { timeout: 4_000 }).then((r) => r.data)),
+    lastKnown(`stream:${id}`, () => apiClient.get<StreamUrls>(`/cameras/${id}/stream-url`).then((r) => r.data)),
   testUrl: (rtspUrl: string) =>
     apiClient.post<ConnectionTest>('/cameras/test-connection', { rtsp_url: rtspUrl }).then((r) => r.data),
   test: (id: string) => apiClient.post<ConnectionTest>(`/cameras/${id}/test`).then((r) => r.data),
