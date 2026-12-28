@@ -14,7 +14,10 @@ export type LiveState =
 
 const FIRST_FRAME_TIMEOUT = 8_000;
 const FROZEN_AFTER = 8_000;
-const RETRY_DELAYS = [3_000, 6_000, 15_000];
+/** Curto e fixo: quando a câmera volta, a imagem não pode ficar esperando a próxima tentativa. */
+const RETRY_DELAY = 3_000;
+/** Entre tentativas o endereço é reaproveitado: 16 câmeras fora do ar passariam do limite de pedidos do nginx. */
+const REUSE_URL = 60_000;
 /** Bem antes das 12 horas do token, para sempre haver um endereço válido se o backend parar. */
 const RENEW_URL = 60 * 60 * 1_000;
 
@@ -146,12 +149,16 @@ export function useLiveStream(videoRef: RefObject<HTMLVideoElement>, cameraId: s
     };
 
     const run = async () => {
-      let failures = 0;
       let webRtcWorks = true;
+      let urls: Awaited<ReturnType<typeof camerasApi.streamUrls>> | undefined;
+      let urlsAt = 0;
       while (!signal.aborted) {
         setState((previous) => (previous.status === 'error' ? previous : { status: 'connecting' }));
         try {
-          const urls = await camerasApi.streamUrls(cameraId);
+          if (!urls || Date.now() - urlsAt > REUSE_URL) {
+            urls = await camerasApi.streamUrls(cameraId);
+            urlsAt = Date.now();
+          }
           let mode: 'webrtc' | 'hls' = 'webrtc';
           try {
             if (!webRtcWorks) throw new StreamError();
@@ -165,14 +172,12 @@ export function useLiveStream(videoRef: RefObject<HTMLVideoElement>, cameraId: s
             webRtcWorks = false;
           }
           if (signal.aborted) return;
-          failures = 0;
           setState({ status: 'playing', mode });
           await frozen(video, cleanups);
         } catch (error) {
           if (signal.aborted) return;
           setState({ status: 'error', message: error instanceof StreamError ? error.message : apiErrorMessage(error, NO_SERVER) });
-          const delay = RETRY_DELAYS[Math.min(failures++, RETRY_DELAYS.length - 1)];
-          await new Promise((resolve) => setTimeout(resolve, delay));
+          await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY));
         }
         stop();
       }
