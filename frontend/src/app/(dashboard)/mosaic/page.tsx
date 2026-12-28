@@ -119,7 +119,7 @@ export default function LivePage() {
             setParams({ size: value, page: null, focus: null });
           }}
         />
-        <Button variant="secondary" icon onClick={() => toggleFullscreen(wallRef.current)} aria-label="Tela cheia" title="Tela cheia"><Maximize aria-hidden className="h-4 w-4" /></Button>
+        <Button variant="secondary" icon className="hidden lg:inline-flex" onClick={() => toggleFullscreen(wallRef.current)} aria-label="Tela cheia" title="Tela cheia"><Maximize aria-hidden className="h-4 w-4" /></Button>
         <Button variant="secondary" icon className="hidden lg:inline-flex" aria-pressed={panelOpen} onClick={togglePanel} aria-label={panelOpen ? 'Esconder lista de câmeras' : 'Mostrar lista de câmeras'} title={panelOpen ? 'Esconder lista' : 'Mostrar lista'}><PanelIcon aria-hidden className="h-4 w-4" /></Button>
       </PageHeader>
 
