@@ -402,40 +402,9 @@ public StreamUrlResponse generateLiveUrl(UUID cameraId, UUID tenantId, UUID user
 }
 ```
 
-### 6.3 Webhook de Auth do MediaMTX
+### 6.3 Conferência do token no MediaMTX
 
-```java
-// MediaAuthWebhookController.java
-// Endpoint interno — acessível apenas via mTLS (verificado pelo Istio sidecar)
-@PostMapping("/internal/media/auth")
-public ResponseEntity<Void> validateStreamAccess(@RequestBody MediaAuthRequest req) {
-    // req.path = "tenant_abc123/camera_xyz789/main"
-    // req.token = JWT de stream do query param
-
-    try {
-        StreamTokenClaims claims = streamTokenSigner.verify(req.getToken());
-
-        // Validar que o path corresponde ao token
-        String expectedPath = "tenant_%s/camera_%s".formatted(
-            claims.getTenantId(), claims.getCameraId());
-
-        if (!req.getPath().startsWith(expectedPath)) {
-            return ResponseEntity.status(403).build(); // tenant A tentando acessar câmera do tenant B
-        }
-
-        // Validar que a câmera ainda existe e está ativa
-        if (!cameraRepository.existsByIdAndTenantIdAndStatusNot(
-                claims.getCameraId(), claims.getTenantId(), CameraStatus.DELETED)) {
-            return ResponseEntity.status(403).build();
-        }
-
-        return ResponseEntity.ok().build(); // autorizado
-
-    } catch (InvalidTokenException e) {
-        return ResponseEntity.status(401).build();
-    }
-}
-```
+O MediaMTX confere a assinatura, a validade e o path do token sem chamar o backend. Ver [ADR-015](./ARCHITECTURE.md#adr-015) e `MediaTokenService`.
 
 ---
 
@@ -910,23 +879,12 @@ Response: 200 OK (path registrado)
 Response: 409 Conflict (path já existe — idempotente: ignorar)
 ```
 
-### 12.2 MediaMTX → Camera Service (Webhook Auth)
+### 12.2 MediaMTX → nginx (chave dos tokens de vídeo)
 
 ```
-POST /internal/media/auth
-X-Internal-Secret: {INTERNAL_API_SECRET}   ← validado antes do mTLS (defesa em profundidade)
-Content-Type: application/json
+GET http://nginx:8081/jwks.json     ← porta interna, no máximo uma vez por hora
 
-{
-  "action":   "read",
-  "path":     "tenant_abc123/camera_xyz789/main",
-  "query":    "token=eyJ...",
-  "id":       "session-uuid"
-}
-
-Response 200: autorizado
-Response 401: token inválido ou expirado
-Response 403: tenant/camera mismatch ou câmera deletada
+Response 200: { "keys": [{ "kty": "OKP", "crv": "Ed25519", "kid": "...", "x": "..." }] }
 ```
 
 ### 12.3 CHMS Service → MediaMTX

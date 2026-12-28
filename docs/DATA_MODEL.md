@@ -279,7 +279,7 @@ Câmeras IP cadastradas. URLs RTSP criptografadas com AES-256-GCM.
 | `rtsp_url_encrypted` | TEXT | NULL | URL RTSP (AES-256-GCM) | — |
 | `status` | VARCHAR(50) | NOT NULL | ONLINE, OFFLINE, UNKNOWN | INDEX |
 | `ptz_enabled` | BOOLEAN | NOT NULL | Suporte a PTZ | — |
-| `stream_token` | TEXT | NULL | Token HMAC para auth MediaMTX (TTL 1h) | — |
+| `stream_token`, `stream_token_expires_at` | — | NULL | Sem uso desde a ADR-015 | — |
 | `lat` / `lng` | DECIMAL | NULL | Coordenadas GPS | — |
 
 ```sql

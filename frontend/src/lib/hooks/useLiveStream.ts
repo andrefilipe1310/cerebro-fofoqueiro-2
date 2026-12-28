@@ -15,6 +15,8 @@ export type LiveState =
 const FIRST_FRAME_TIMEOUT = 8_000;
 const FROZEN_AFTER = 8_000;
 const RETRY_DELAYS = [3_000, 6_000, 15_000];
+/** Bem antes das 12 horas do token, para sempre haver um endereço válido se o backend parar. */
+const RENEW_URL = 60 * 60 * 1_000;
 
 class StreamError extends Error {}
 /** A câmera não está transmitindo: trocar de protocolo não adianta. */
@@ -178,7 +180,11 @@ export function useLiveStream(videoRef: RefObject<HTMLVideoElement>, cameraId: s
 
     setState({ status: 'connecting' });
     run();
+    // Baixados agora, enquanto o servidor responde: depois pode não dar
+    import('hls.js').catch(() => {});
+    const renewal = setInterval(() => camerasApi.streamUrls(cameraId).catch(() => {}), RENEW_URL);
     return () => {
+      clearInterval(renewal);
       abort.abort();
       stop();
     };

@@ -1,6 +1,6 @@
 # @path infra/mediamtx/mediamtx.yml
 # @owner infra
-# @responsibility Configuração do MediaMTX — RTSP ingestion, WebRTC WHEP, HLS, auth via webhook
+# @responsibility Configuração do MediaMTX — RTSP ingestion, WebRTC WHEP, HLS, acesso por token assinado
 # @see docs/MEDIA_PIPELINE.md | docs/ARCHITECTURE.md#fluxo-live
 
 logLevel: info
@@ -10,12 +10,14 @@ logDestinations: [stdout]
 api: yes
 apiAddress: :9997
 
-# Auth via webhook — backend valida cada acesso por token HMAC
-# @see docs/SDD.md#webhook-auth-mediamtx | docs/MULTI_TENANCY.md#isolamento-midia
-authMethod: http
-authHTTPAddress: http://backend:8080/internal/media/auth
-# O webhook só valida quem assiste. A API é usada pelo próprio backend e só fica exposta em 127.0.0.1
-authHTTPExclude:
+# O MediaMTX confere sozinho o token que o backend assinou: o vídeo não depende de o backend estar no ar
+# @see docs/ARCHITECTURE.md#adr-015 | docs/MULTI_TENANCY.md#isolamento-midia
+authMethod: jwt
+authJWTJWKS: http://nginx:8081/jwks.json
+# Marcado como obsoleto no MediaMTX, mas é a única forma de o <video> das gravações mandar o token. A versão é fixa no compose
+authJWTInHTTPQuery: yes
+# A API é usada pelo próprio backend e só fica exposta em 127.0.0.1
+authJWTExclude:
   - action: api
 
 # WebRTC WHEP para latência < 500ms

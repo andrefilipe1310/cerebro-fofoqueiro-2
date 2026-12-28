@@ -8,6 +8,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -38,7 +39,7 @@ public class JwtAuthenticator {
             Claims claims = jwtService.validateAndExtractClaims(token);
             String role = claims.get("role", String.class);
             if (claims.get("orgId") == null || role == null) return Optional.empty();
-            if (Boolean.TRUE.equals(redisTemplate.hasKey("blacklist:" + token))) return Optional.empty();
+            if (loggedOut(token)) return Optional.empty();
 
             List<GrantedAuthority> authorities = new ArrayList<>();
             authorities.add(new SimpleGrantedAuthority("ROLE_" + role));
@@ -51,6 +52,19 @@ public class JwtAuthenticator {
         } catch (JwtException | IllegalArgumentException e) {
             log.debug("Token JWT inválido: {}", e.getMessage());
             return Optional.empty();
+        }
+    }
+
+    /**
+     * Sem o Redis não dá para saber se a pessoa saiu. O token é aceito mesmo assim: ele vence em 15 minutos,
+     * e recusar todos derrubaria as telas de quem está assistindo às câmeras.
+     */
+    private boolean loggedOut(String token) {
+        try {
+            return Boolean.TRUE.equals(redisTemplate.hasKey("blacklist:" + token));
+        } catch (DataAccessException e) {
+            log.warn("Redis indisponível, logout não conferido: {}", e.getMessage());
+            return false;
         }
     }
 

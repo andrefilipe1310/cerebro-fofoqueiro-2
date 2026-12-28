@@ -5,6 +5,7 @@
 package com.fofoqueiro.shared.event;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -26,8 +27,15 @@ public class ViewAudit {
     public void record(String topic, String eventType, UUID cameraId, Map<String, Object> payload) {
         var viewer = SecurityContextHolder.getContext().getAuthentication();
         String key = "viewed:" + eventType + ":" + (viewer == null ? "" : viewer.getName()) + ":" + cameraId;
-        if (Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, "1", SAME_VIEW))) {
-            eventPublisher.publish(topic, eventType, payload);
+        if (firstView(key)) eventPublisher.publish(topic, eventType, payload);
+    }
+
+    /** Sem o Redis, prefere registrar repetido a deixar de registrar ou de mostrar a câmera. */
+    private boolean firstView(String key) {
+        try {
+            return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, "1", SAME_VIEW));
+        } catch (DataAccessException e) {
+            return true;
         }
     }
 }

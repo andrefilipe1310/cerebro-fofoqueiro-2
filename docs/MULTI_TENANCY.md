@@ -245,21 +245,18 @@ HLS:     https://media.domain.com/org_{org_id}/camera_{camera_id}/main/index.m3u
 WebRTC:  https://media.domain.com/org_{org_id}/camera_{camera_id}/main/whep
 ```
 
-**Autenticação de stream via webhook:**
+**Acesso por token assinado.** O backend confere que a câmera é da organização de quem pede e assina um token que só abre aquele path. O MediaMTX confere a assinatura sozinho, sem consultar o backend ([ADR-015](./ARCHITECTURE.md#adr-015)):
 
 ```
-MediaMTX → POST /internal/media/auth
 {
-  "action": "read",
-  "path": "/org_abc123/camera_xyz789/main",
-  "token": "eyJ..."
+  "iss": "fofoqueiro",
+  "exp": 1767000000,
+  "mediamtx_permissions": [{ "action": "read", "path": "org_abc123/camera_xyz789/main" }]
 }
-
-Backend valida:
-  1. JWT válido e com orgId
-  2. org_id no path == orgId no JWT
-  3. camera_id pertence à org
 ```
+
+- Ao vivo (`read`): vale 12 horas. Gravações (`playback`): 1 hora. Nenhum token permite publicar.
+- Um token não é cancelado antes de vencer. Quem sai da equipe perde o acesso ao sistema na hora, mas um endereço de vídeo já copiado abre por até 12 horas. Excluir a câmera corta o vídeo ao vivo na hora.
 
 ---
 

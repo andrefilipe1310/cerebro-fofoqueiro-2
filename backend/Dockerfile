@@ -13,9 +13,12 @@ RUN mvn package -DskipTests -B --no-transfer-progress -q
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+# O volume herda este dono; sem isto o backend não consegue gravar a chave
+RUN mkdir /media-keys && chown appuser /media-keys
 USER appuser
 COPY --from=builder /app/target/*.jar app.jar
 EXPOSE 8080
 # Limites medidos em docs/ARCHITECTURE.md#adr-014; aumente JAVA_OPTS junto com mem_limit no compose
-ENV JAVA_OPTS="-Xmx384m -XX:+UseSerialGC -Xss512k"
+# Sem memória, encerra para o Docker subir de novo, em vez de ficar no ar sem responder
+ENV JAVA_OPTS="-Xmx384m -XX:+UseSerialGC -Xss512k -XX:+ExitOnOutOfMemoryError"
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

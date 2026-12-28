@@ -54,12 +54,6 @@ public class Camera {
     @Builder.Default
     private boolean recordingEnabled = true;
 
-    @Column(name = "stream_token")
-    private String streamToken;
-
-    @Column(name = "stream_token_expires_at")
-    private OffsetDateTime streamTokenExpiresAt;
-
     @Column(name = "created_at", insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 

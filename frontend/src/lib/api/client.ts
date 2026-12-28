@@ -3,6 +3,7 @@
 // @responsibility Axios client configurado — interceptors para JWT + refresh automático
 // @see docs/SECURITY_LGPD.md#autenticacao | docs/API_CONTRACTS.md#convencoes
 import axios, { AxiosError, AxiosInstance } from 'axios';
+import { isOutage } from './lastKnown';
 import { clearSession, storeTokens } from './session';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
@@ -12,6 +13,7 @@ export const apiClient: AxiosInstance = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  timeout: 15_000,
   withCredentials: true,  // envia cookies HttpOnly automaticamente
 });
 
@@ -33,7 +35,7 @@ async function refreshSession(): Promise<string> {
   const refreshToken = sessionStorage.getItem('refresh_token');
   if (!refreshToken) throw new Error('No refresh token');
 
-  const { data } = await axios.post(`${BASE_URL}/api/v1/auth/refresh`, { refresh_token: refreshToken });
+  const { data } = await axios.post(`${BASE_URL}/api/v1/auth/refresh`, { refresh_token: refreshToken }, { timeout: 15_000 });
   storeTokens(data);
   return data.access_token;
 }
@@ -64,7 +66,9 @@ apiClient.interceptors.response.use(
         }
 
         return apiClient(originalRequest);
-      } catch {
+      } catch (refreshError) {
+        // Servidor parado não é sessão vencida: tirar a pessoa daqui apagaria as câmeras da tela
+        if (isOutage(refreshError)) return Promise.reject(refreshError);
         clearSession();
         window.location.href = '/login?motivo=expirou';
       }

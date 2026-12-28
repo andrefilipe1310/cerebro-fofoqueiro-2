@@ -1,5 +1,6 @@
 package com.fofoqueiro.tenant.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fofoqueiro.tenant.domain.entity.Tenant;
 import com.fofoqueiro.tenant.domain.enums.TenantPlan;
@@ -12,6 +13,7 @@ import com.fofoqueiro.tenant.repository.TenantRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,7 +23,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 @Slf4j
@@ -45,59 +49,29 @@ public class TenantService {
 
     @Transactional(readOnly = true)
     public TenantResponse findById(UUID tenantId) {
-        String cached = redisTemplate.opsForValue().get(CACHE_KEY + tenantId);
-        if (cached != null) {
-            try {
-                return objectMapper.readValue(cached, TenantResponse.class);
-            } catch (Exception e) {
-                log.warn("Cache deserialize error for org {}", tenantId);
-            }
-        }
-
-        Tenant tenant = tenantRepository.findById(tenantId)
-                .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Organização não encontrada"));
-
-        TenantResponse response = toResponse(tenant);
-        cacheResponse(CACHE_KEY + tenantId, response);
-        return response;
+        return cached(CACHE_KEY + tenantId, () -> tenantRepository.findById(tenantId));
     }
 
     @Transactional(readOnly = true)
     public TenantResponse findByDomain(String domain) {
-        String key = "org:domain:" + domain;
-        String cached = redisTemplate.opsForValue().get(key);
-        if (cached != null) {
-            try {
-                return objectMapper.readValue(cached, TenantResponse.class);
-            } catch (Exception e) {
-                log.warn("Cache deserialize error for domain {}", domain);
-            }
-        }
-
-        Tenant tenant = tenantRepository.findByDomain(domain)
-                .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Organização não encontrada para domínio: " + domain));
-
-        TenantResponse response = toResponse(tenant);
-        cacheResponse(key, response);
-        return response;
+        return cached(CACHE_KEY + "domain:" + domain, () -> tenantRepository.findByDomain(domain));
     }
 
     @Transactional(readOnly = true)
     public TenantResponse findBySlug(String slug) {
-        String key = "org:slug:" + slug;
-        String cached = redisTemplate.opsForValue().get(key);
-        if (cached != null) {
-            try {
-                return objectMapper.readValue(cached, TenantResponse.class);
-            } catch (Exception e) {
-                log.warn("Cache deserialize error for slug {}", slug);
-            }
+        return cached(CACHE_KEY + "slug:" + slug, () -> tenantRepository.findBySlug(slug));
+    }
+
+    /** O Redis só acelera: com ele fora do ar, a resposta vem do banco. */
+    private TenantResponse cached(String key, Supplier<Optional<Tenant>> source) {
+        try {
+            String cached = redisTemplate.opsForValue().get(key);
+            if (cached != null) return objectMapper.readValue(cached, TenantResponse.class);
+        } catch (DataAccessException | JsonProcessingException e) {
+            log.warn("Cache da organização ignorado: {}", e.getMessage());
         }
-
-        Tenant tenant = tenantRepository.findBySlug(slug)
-                .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Organização não encontrada para slug: " + slug));
-
-        TenantResponse response = toResponse(tenant);
+        TenantResponse response = source.get().map(this::toResponse)
+                .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Organização não encontrada"));
         cacheResponse(key, response);
         return response;
     }
@@ -154,11 +128,15 @@ public class TenantService {
 
     private void invalidateCache(Tenant tenant, String previousDomain) {
         // A tela de login lê a marca pelo domínio ou pelo slug, cada um com sua cópia
-        redisTemplate.delete(List.of(
-                CACHE_KEY + tenant.getId(),
-                CACHE_KEY + "slug:" + tenant.getSlug(),
-                CACHE_KEY + "domain:" + previousDomain,
-                CACHE_KEY + "domain:" + tenant.getDomain()));
+        try {
+            redisTemplate.delete(List.of(
+                    CACHE_KEY + tenant.getId(),
+                    CACHE_KEY + "slug:" + tenant.getSlug(),
+                    CACHE_KEY + "domain:" + previousDomain,
+                    CACHE_KEY + "domain:" + tenant.getDomain()));
+        } catch (DataAccessException e) {
+            log.warn("Cache da organização não foi limpo e vence em {} minutos: {}", CACHE_TTL_MINUTES, e.getMessage());
+        }
     }
 
     private static String blankToNull(String value) {

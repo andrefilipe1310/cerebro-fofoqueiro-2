@@ -12,6 +12,8 @@ import com.fofoqueiro.camera.repository.CameraRepository;
 import com.fofoqueiro.camera.repository.LocationRepository;
 import com.fofoqueiro.shared.event.DomainEventPublisher;
 import com.fofoqueiro.shared.event.ViewAudit;
+import com.fofoqueiro.shared.security.MediaTokenService;
+import com.fofoqueiro.shared.security.MediaTokenService.MediaToken;
 import com.fofoqueiro.tenant.dto.response.TenantResponse;
 import com.fofoqueiro.tenant.service.TenantService;
 import jakarta.persistence.EntityNotFoundException;
@@ -39,6 +41,7 @@ public class CameraService {
     private final EncryptionService encryptionService;
     private final LocationRepository locationRepository;
     private final MediaMtxSyncService mediaMtxSyncService;
+    private final MediaTokenService mediaTokenService;
     private final RtspProbe rtspProbe;
     private final TenantService tenantService;
     private final ViewAudit viewAudit;
@@ -100,7 +103,6 @@ public class CameraService {
         boolean mediaChanged = false;
         if (req.rtspUrl() != null && !req.rtspUrl().isBlank()) {
             camera.setRtspUrlEncrypted(encryptAddress(req.rtspUrl()));
-            camera.setStreamToken(null);
             mediaChanged = true;
         }
         if (req.recordingEnabled() != null && req.recordingEnabled() != camera.isRecordingEnabled()) {
@@ -122,7 +124,6 @@ public class CameraService {
         Camera camera = cameraRepository.findByOrgIdAndId(orgId, cameraId)
                 .orElseThrow(() -> new EntityNotFoundException("Câmera não encontrada"));
         camera.setStatus(CameraStatus.DELETED);
-        camera.setStreamToken(null);
         cameraRepository.save(camera);
         mediaMtxSyncService.unregister(camera);
         publishCameraEvent(camera, "CAMERA_DELETED");
@@ -134,46 +135,35 @@ public class CameraService {
                 .orElseThrow(() -> new EntityNotFoundException("Câmera não encontrada"));
 
         String path = camera.mediaPath();
-        String token = streamToken(camera);
+        MediaToken token = mediaTokenService.live(path);
         viewAudit.record("camera.events", "CAMERA_VIEWED", camera.getId(), eventPayload(camera));
 
         return new StreamUrlResponse(
-                String.format("%s/%s/whep?token=%s", mediamtxPublicUrl, path, token),
-                String.format("%s/%s/index.m3u8?token=%s", mediamtxHlsUrl, path, token),
+                String.format("%s/%s/whep?token=%s", mediamtxPublicUrl, path, token.value()),
+                String.format("%s/%s/index.m3u8?token=%s", mediamtxHlsUrl, path, token.value()),
                 null,
-                camera.getStreamTokenExpiresAt()
+                token.expiresAt()
         );
     }
 
     /** O que é preciso para pedir as gravações de uma câmera ao MediaMTX. */
     public record MediaAccess(UUID cameraId, String cameraName, String path, String token, OffsetDateTime expiresAt) {}
 
-    @Transactional
+    @Transactional(readOnly = true)
     public MediaAccess mediaAccess(UUID orgId, UUID cameraId) {
         return cameraRepository.findByOrgIdAndId(orgId, cameraId)
                 .map(this::mediaAccess)
                 .orElseThrow(() -> new EntityNotFoundException("Câmera não encontrada"));
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public List<MediaAccess> mediaAccessOfAll(UUID orgId) {
         return cameraRepository.findActiveByOrgId(orgId, Pageable.unpaged()).map(this::mediaAccess).toList();
     }
 
     private MediaAccess mediaAccess(Camera camera) {
-        String token = streamToken(camera);
-        return new MediaAccess(camera.getId(), camera.getName(), camera.mediaPath(), token, camera.getStreamTokenExpiresAt());
-    }
-
-    /** Renova um pouco antes de vencer, para não entregar um endereço que morre em seguida. */
-    private String streamToken(Camera camera) {
-        if (camera.getStreamToken() == null || camera.getStreamTokenExpiresAt() == null
-                || camera.getStreamTokenExpiresAt().isBefore(OffsetDateTime.now().plusMinutes(5))) {
-            camera.setStreamToken(UUID.randomUUID().toString().replace("-", ""));
-            camera.setStreamTokenExpiresAt(OffsetDateTime.now().plusHours(1));
-            cameraRepository.save(camera);
-        }
-        return camera.getStreamToken();
+        MediaToken token = mediaTokenService.playback(camera.mediaPath());
+        return new MediaAccess(camera.getId(), camera.getName(), camera.mediaPath(), token.value(), token.expiresAt());
     }
 
     public TestConnectionResponse testConnection(String rtspUrl) {
