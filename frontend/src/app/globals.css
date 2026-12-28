@@ -9,7 +9,7 @@
 
 @layer base {
   /* Modo claro. O azul é só para ação e gravação; verde, âmbar e vermelho são só estado da câmera */
-  :root {
+  :root, .light {
     color-scheme: light;
     --background: 204 24% 94%;
     --card: 0 0% 100%;

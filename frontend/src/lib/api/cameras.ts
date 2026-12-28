@@ -21,6 +21,6 @@ export const camerasApi = {
 };
 
 export const locationsApi = {
-  list: () => apiClient.get<Location[]>('/locations').then((r) => r.data),
+  list: () => lastKnown('locations', () => apiClient.get<Location[]>('/locations').then((r) => r.data)),
   create: (name: string) => apiClient.post<Location>('/locations', { name }).then((r) => r.data),
 };

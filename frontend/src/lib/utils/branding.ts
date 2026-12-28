@@ -59,7 +59,7 @@ export function applyColor(hex: string | null) {
   const style = document.createElement('style');
   style.id = 'marca';
   style.textContent = `
-    :root { --primary: ${round([h, s, l])}; --primary-foreground: ${onTop(hex)}; --primary-text: ${round([h, s, Math.min(l, 32)])}; }
+    :root, .light { --primary: ${round([h, s, l])}; --primary-foreground: ${onTop(hex)}; --primary-text: ${round([h, s, Math.min(l, 32)])}; }
     .dark { --primary: ${round(night)}; --primary-foreground: ${onTop(hslToHex(night))}; --primary-text: ${round([h, s, Math.max(l, 66)])}; }`;
   document.head.append(style);
 }

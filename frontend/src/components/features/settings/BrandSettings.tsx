@@ -68,7 +68,7 @@ export function BrandSettings({ org }: { org: Org }) {
       <div>
         <p className="mb-1.5 text-sm font-medium">Logo</p>
         <div className="flex flex-wrap items-center gap-4">
-          {['', 'dark'].map((mode) => (
+          {['light', 'dark'].map((mode) => (
             <span key={mode} className={cn('flex h-16 w-40 items-center justify-center rounded-md border bg-card px-3 text-foreground', mode)}><Brand name={name} logoUrl={logo || null} className={logo ? 'object-center' : 'text-base'} /></span>
           ))}
           <label className="inline-flex h-10 cursor-pointer items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-raised has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">

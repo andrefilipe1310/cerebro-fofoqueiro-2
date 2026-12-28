@@ -34,7 +34,7 @@ export default function OverviewPage() {
   const org = useAuthStore((s) => s.org);
   const { data: cameras, isError, refetch } = useCameras();
   const { data: coverage, isError: noCoverage } = useCoverage();
-  const { data: alerts } = usePendingAlerts();
+  const { data: alerts, isError: noAlerts } = usePendingAlerts();
   const locations = useLocationNames();
 
   if (!cameras || !org) return isError ? <LoadError what="as câmeras" onRetry={refetch} /> : <Skeleton />;
@@ -47,8 +47,8 @@ export default function OverviewPage() {
   const recorded = coverage && cameras.reduce((sum, c) => sum + (coverage.byCamera.get(c.id)?.recorded_seconds ?? 0), 0);
   const facts = [
     { label: 'No ar agora', value: `${cameras.filter((c) => c.status === 'ONLINE').length} de ${cameras.length}` },
-    { label: 'Alertas pendentes', value: String(alerts?.totalElements ?? '…') },
-    { label: 'Gravado em 24 horas, somando todas', value: recorded === undefined ? '…' : formatDuration(recorded) },
+    { label: 'Alertas pendentes', value: String(alerts?.totalElements ?? (noAlerts ? 'Sem resposta' : '…')) },
+    { label: 'Gravado em 24 horas, somando todas', value: recorded === undefined ? (noCoverage ? 'Sem resposta' : '…') : formatDuration(recorded) },
     { label: 'Tempo de guarda', value: org.retention_days === 1 ? '1 dia' : `${org.retention_days} dias` },
   ];
 
@@ -113,7 +113,7 @@ export default function OverviewPage() {
           </div>
           {alerts?.content.length
             ? <ul className="divide-y rounded-lg border bg-card">{alerts.content.map((alert) => <AlertRow key={alert.id} alert={alert} compact />)}</ul>
-            : <p className="rounded-lg border bg-card px-4 py-6 text-sm text-muted-foreground">Nenhum alerta pendente.</p>}
+            : <p className="rounded-lg border bg-card px-4 py-6 text-sm text-muted-foreground">{alerts ? 'Nenhum alerta pendente.' : noAlerts ? 'O servidor não respondeu. Os alertas voltam sozinhos quando ele responder.' : 'Carregando…'}</p>}
         </section>
       </div>
     </>
