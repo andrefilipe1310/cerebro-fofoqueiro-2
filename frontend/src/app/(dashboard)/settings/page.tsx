@@ -5,6 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { AccountSettings } from '@/components/features/settings/AccountSettings';
 import { BrandSettings } from '@/components/features/settings/BrandSettings';
+import { Section } from '@/components/ui/Section';
 import { PageHeader, Segmented } from '@/components/ui/Page';
 import { teamApi } from '@/lib/api/orgs';
 import { useCameras } from '@/lib/hooks/useCameras';
@@ -31,7 +32,7 @@ export default function SettingsPage() {
       <PageHeader title="Configurações">
         {isAdmin && <Segmented label="Seção" options={[...TABS]} value={tab} onChange={(value) => setParams({ tab: value })} />}
       </PageHeader>
-      <div className="max-w-2xl">
+      <div>
         {tab === 'account' && <AccountSettings user={user} />}
         {tab === 'brand' && <BrandSettings org={org} />}
         {tab === 'plan' && <PlanUsage org={org} />}
@@ -44,16 +45,15 @@ function PlanUsage({ org }: { org: Org }) {
   const { data: cameras } = useCameras();
   const { data: team } = useQuery({ queryKey: ['team'], queryFn: teamApi.list });
   return (
-    <section className="rounded-lg border bg-card p-6">
-      <h2 className="font-display text-lg font-semibold">Plano {PLANS[org.plan]}</h2>
-      <div className="mt-5 space-y-5">
+    <Section title={`Plano ${PLANS[org.plan]}`} description="Quanto do plano já está em uso.">
+      <div className="space-y-5">
         <Usage label="Câmeras" used={cameras?.length} limit={org.max_cameras} />
         <Usage label="Pessoas" used={team?.length} limit={org.max_users} />
       </div>
       <p className="mt-6 border-t pt-5 text-sm text-muted-foreground">
-        As gravações ficam guardadas por {org.retention_days} dias. Depois disso, são apagadas sozinhas.
+        As gravações ficam guardadas por {org.retention_days === 1 ? '1 dia' : `${org.retention_days} dias`}. Depois disso, são apagadas sozinhas.
       </p>
-    </section>
+    </Section>
   );
 }
 

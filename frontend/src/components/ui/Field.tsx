@@ -7,7 +7,7 @@ import { forwardRef, useId, useState } from 'react';
 import { cn } from '@/lib/utils/cn';
 
 export const inputClass =
-  'h-10 w-full rounded-md border border-input bg-background px-3 text-base sm:text-sm placeholder:text-muted-foreground/60 aria-[invalid=true]:border-danger disabled:opacity-60';
+  'h-10 w-full rounded-md border border-input bg-card dark:bg-background px-3 text-base sm:text-sm placeholder:text-muted-foreground/60 aria-[invalid=true]:border-danger disabled:opacity-60';
 
 interface FieldProps {
   label: React.ReactNode;

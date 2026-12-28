@@ -8,7 +8,7 @@ export default function NotFound() {
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
       <h1 className="font-display text-2xl font-semibold">Esta página não existe</h1>
       <p className="text-muted-foreground">O endereço pode ter mudado ou estar incompleto.</p>
-      <ButtonLink href="/overview">Ir para a visão geral</ButtonLink>
+      <ButtonLink href="/mosaic">Ver as câmeras</ButtonLink>
     </main>
   );
 }

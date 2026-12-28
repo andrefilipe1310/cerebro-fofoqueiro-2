@@ -3,13 +3,14 @@
 // @owner frontend
 // @responsibility Câmeras no mapa, com estado e atalho para o vídeo
 import 'leaflet/dist/leaflet.css';
-import type { LayerGroup, Map as LeafletMap } from 'leaflet';
-import Link from 'next/link';
+import type { LayerGroup, Map as LeafletMap, Marker } from 'leaflet';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { STATUS, StatusDot } from '@/components/features/cameras/StatusBadge';
-import { LoadError, PageHeader } from '@/components/ui/Page';
+import { CameraPanel } from '@/components/features/cameras/CameraPanel';
+import { STATUS } from '@/components/features/cameras/StatusBadge';
+import { FullPage, LoadError, PageHeader } from '@/components/ui/Page';
 import { useCameras } from '@/lib/hooks/useCameras';
+import { toast } from '@/stores/toast.store';
 import type { Camera, CameraStatus } from '@/types';
 
 const BRAZIL: [number, number] = [-15.78, -47.93];
@@ -39,6 +40,8 @@ export default function MapPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<{ L: typeof import('leaflet'); map: LeafletMap; markers: LayerGroup } | null>(null);
   const centered = useRef(false);
+  const pins = useRef(new Map<string, Marker>());
+  const [selected, setSelected] = useState<string | null>(null);
   const { data: cameras, isError, refetch } = useCameras();
 
   useEffect(() => {
@@ -67,15 +70,19 @@ export default function MapPage() {
     const { L, markers } = map;
     const points: [string, string, CameraStatus, number, number][] = JSON.parse(signature);
     markers.clearLayers();
+    pins.current.clear();
     points.forEach(([id, name, status, lat, lng]) => {
       const icon = L.divIcon({
         className: '',
-        html: `<span class="block h-4 w-4 rounded-full border-2 border-background ring-2 ${status === 'OFFLINE' ? 'bg-danger ring-danger/40' : status === 'ONLINE' ? 'bg-success ring-success/40' : 'bg-muted-foreground ring-muted-foreground/40'}"></span>`,
+        html: `<span class="block h-4 w-4 rounded-full border-2 border-card ring-2 ${status === 'OFFLINE' ? 'bg-danger ring-danger/40' : status === 'ONLINE' ? 'bg-success ring-success/40' : 'bg-warning ring-warning/40'}"></span>`,
         iconSize: [16, 16],
       });
-      L.marker([lat, lng], { icon, alt: `${name}, ${STATUS[status].label}` })
+      const pin = L.marker([lat, lng], { icon, title: `${name}, ${STATUS[status].label}` })
         .bindPopup(popup({ name, status }, () => router.push(`/cameras/${id}`)))
+        .on('popupopen', () => setSelected(id))
+        .on('popupclose', () => setSelected((current) => (current === id ? null : current)))
         .addTo(markers);
+      pins.current.set(id, pin);
     });
     if (points.length && !centered.current) {
       centered.current = true;
@@ -83,25 +90,21 @@ export default function MapPage() {
     }
   }, [map, signature, router]);
 
-  const unplaced = cameras?.filter((c) => !hasPlace(c)) ?? [];
+  const show = (camera: Camera) => {
+    const pin = pins.current.get(camera.id);
+    if (!pin) return toast('alert', `${camera.name} ainda não tem posição no mapa`, `/cameras/${camera.id}`);
+    map?.map.setView(pin.getLatLng(), Math.max(map.map.getZoom(), 17));
+    pin.openPopup();
+  };
 
   return (
-    <>
-      <PageHeader title="Mapa">
-        <p className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-          {(['ONLINE', 'OFFLINE', 'UNKNOWN'] as const).map((status) => (
-            <span key={status} className="flex items-center gap-2"><StatusDot status={status} /> {STATUS[status].label}</span>
-          ))}
-        </p>
-      </PageHeader>
-      {isError && <LoadError what="as câmeras" onRetry={refetch} />}
-      <div ref={containerRef} className="h-[60dvh] min-h-80 w-full overflow-hidden rounded-lg border lg:h-[calc(100dvh-14rem)]" />
-      {unplaced.length > 0 && (
-        <p className="mt-4 text-sm text-muted-foreground">
-          Sem posição no mapa:{' '}
-          {unplaced.map((c, i) => <span key={c.id}>{i > 0 && ', '}<Link href={`/cameras/${c.id}`} className="text-foreground underline-offset-4 hover:underline">{c.name}</Link></span>)}. Edite a câmera para informar.
-        </p>
-      )}
-    </>
+    <FullPage>
+      <PageHeader title="Mapa" slim />
+      {isError && !cameras && <LoadError what="as câmeras" onRetry={refetch} />}
+      <div className="flex min-h-0 flex-1">
+        <div ref={containerRef} className="h-[calc(100dvh-13rem)] min-w-0 flex-1 overflow-hidden rounded-lg border lg:h-auto lg:rounded-none lg:border-0" />
+        <CameraPanel cameras={cameras ?? []} selected={selected} onSelect={show} className="hidden lg:flex" />
+      </div>
+    </FullPage>
   );
 }

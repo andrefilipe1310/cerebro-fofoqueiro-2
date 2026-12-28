@@ -1,17 +1,19 @@
 'use client';
 // @path frontend/src/app/(dashboard)/cameras/page.tsx
 // @owner frontend
-// @responsibility Lista e cadastro de câmeras
+// @responsibility Cadastro de câmeras, agrupadas por local
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { CameraActions } from '@/components/features/cameras/CameraActions';
 import { CameraFormModal } from '@/components/features/cameras/CameraForm';
 import { StatusBadge } from '@/components/features/cameras/StatusBadge';
+import { Thumb } from '@/components/features/cameras/Thumb';
 import { Button } from '@/components/ui/Button';
 import { inputClass } from '@/components/ui/Field';
 import { EmptyState, LoadError, PageHeader, Segmented, Skeleton } from '@/components/ui/Page';
 import { useCameras, useHealth, useLocationNames } from '@/lib/hooks/useCameras';
 import { useQueryParams } from '@/lib/hooks/useQueryParams';
+import { groupByPlace, matches } from '@/lib/utils/cameras';
 import { cn } from '@/lib/utils/cn';
 import { formatRelative } from '@/lib/utils/date';
 import { PLANS } from '@/lib/utils/labels';
@@ -21,26 +23,24 @@ import type { Camera, CameraHealth } from '@/types';
 const FILTERS = [
   { value: 'ALL', label: 'Todas' },
   { value: 'ONLINE', label: 'No ar' },
+  { value: 'UNKNOWN', label: 'Conectando' },
   { value: 'OFFLINE', label: 'Fora do ar' },
 ];
-
-const simplify = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function CamerasPage() {
   const [params, setParams] = useQueryParams();
   const { data: cameras, isError, refetch } = useCameras();
   const health = useHealth();
-  const locations = useLocationNames();
+  const places = useLocationNames();
   const org = useAuthStore((s) => s.org);
   const { canOperate } = usePermissions();
 
   const search = params.get('q') ?? '';
   const status = params.get('status') ?? 'ALL';
   const full = !!cameras && !!org && cameras.length >= org.max_cameras;
-  const placeOf = (camera: Camera) => locations.get(camera.location_id ?? '') ?? '';
-  const visible = cameras?.filter(
-    (c) => (status === 'ALL' || c.status === status) && simplify(`${c.name} ${placeOf(c)}`).includes(simplify(search))
-  );
+  const groups = groupByPlace((cameras ?? []).filter((c) => status === 'ALL' || c.status === status), places)
+    .map((group) => ({ ...group, cameras: group.cameras.filter((c) => matches(search, c.name, group.name)) }))
+    .filter((group) => group.cameras.length);
 
   return (
     <>
@@ -48,35 +48,38 @@ export default function CamerasPage() {
         {canOperate && <Button disabled={full} onClick={() => setParams({ new: '1' })}><Plus aria-hidden className="h-4 w-4" /> Adicionar câmera</Button>}
       </PageHeader>
 
-      {isError ? <LoadError what="as câmeras" onRetry={refetch} /> : !cameras || !visible ? <Skeleton /> : !cameras.length ? (
+      {!cameras ? (isError ? <LoadError what="as câmeras" onRetry={refetch} /> : <Skeleton />) : !cameras.length ? (
         <EmptyState title="Nenhuma câmera cadastrada">
           {canOperate ? 'Tenha em mãos o endereço RTSP da câmera, que fica no aplicativo ou no manual do fabricante.' : 'Peça a um administrador para cadastrar a primeira.'}
         </EmptyState>
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap gap-3">
+          <div className="mb-6 flex flex-wrap gap-3">
             <input type="search" name="q" aria-label="Buscar câmera" autoComplete="off" placeholder="Buscar por nome ou local…" value={search} onChange={(e) => setParams({ q: e.target.value })} className={cn(inputClass, 'sm:max-w-xs')} />
             <Segmented label="Estado" options={FILTERS} value={status} onChange={(value) => setParams({ status: value === 'ALL' ? null : value })} />
           </div>
-          {!visible.length ? (
+          {!groups.length ? (
             <EmptyState title="Nenhuma câmera com esses filtros" action={<Button variant="secondary" onClick={() => setParams({ q: null, status: null })}>Limpar filtros</Button>} />
-          ) : (
-            <ul className="divide-y rounded-lg border bg-card">
-              {visible.map((camera) => (
-                <li key={camera.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-3 md:grid-cols-[minmax(0,1fr)_9rem_minmax(0,16rem)_auto]">
-                  <div className="min-w-0">
-                    <Link href={`/cameras/${camera.id}`} className="block truncate rounded text-sm font-medium underline-offset-4 hover:underline">{camera.name}</Link>
-                    <p className="truncate text-sm text-muted-foreground">{placeOf(camera) || 'Sem local'}</p>
-                  </div>
-                  <div className="row-start-2 mt-1 flex flex-wrap items-center gap-x-4 text-sm md:row-start-auto md:mt-0 md:contents">
-                    <StatusBadge status={camera.status} />
-                    <RecordingNote camera={camera} health={health.get(camera.id)} />
-                  </div>
-                  <div className="col-start-2 row-span-2 row-start-1 md:col-start-auto md:row-span-1 md:row-start-auto"><CameraActions camera={camera} /></div>
-                </li>
-              ))}
-            </ul>
-          )}
+          ) : groups.map((group) => (
+            <section key={group.id} className="mb-8">
+              <h2 className="mb-3 font-display text-lg font-semibold">{group.name} <span className="font-sans text-sm font-normal text-muted-foreground">{group.cameras.length}</span></h2>
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] sm:gap-4">
+                {group.cameras.map((camera) => (
+                  <li key={camera.id} className="group relative overflow-hidden rounded-lg border bg-card transition-colors hover:border-input">
+                    <Thumb camera={camera} className="w-full rounded-none" />
+                    <div className="flex items-start gap-2 py-3 pl-3 pr-1 sm:pl-4 sm:pr-2">
+                      <div className="min-w-0 flex-1">
+                        {/* O link cobre o cartão inteiro; o menu fica por cima */}
+                        <Link href={`/cameras/${camera.id}`} className="block truncate font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary">{camera.name}</Link>
+                        <p className="mt-1 flex flex-wrap gap-x-3 text-sm"><StatusBadge status={camera.status} /><RecordingNote camera={camera} health={health.get(camera.id)} /></p>
+                      </div>
+                      <div className="relative z-10"><CameraActions camera={camera} /></div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </>
       )}
 
@@ -87,9 +90,8 @@ export default function CamerasPage() {
 
 function RecordingNote({ camera, health }: { camera: Camera; health?: CameraHealth }) {
   let note = 'Gravando';
-  if (!camera.recording_enabled) note = 'Gravação desligada';
-  else if (camera.status === 'OFFLINE') note = health?.last_seen_at ? `Vista ${formatRelative(health.last_seen_at)}` : 'Nunca conectou';
-  else if (camera.status === 'UNKNOWN') note = 'Aguardando a primeira imagem';
-  else if (health?.recording_confidence_score) note = `Gravou ${Math.floor(health.recording_confidence_score)}% do tempo`;
+  if (!camera.recording_enabled) note = 'Sem gravar';
+  else if (camera.status === 'OFFLINE') note = health?.last_seen_at ? formatRelative(health.last_seen_at) : 'Nunca conectou';
+  else if (camera.status === 'UNKNOWN') note = 'Aguardando imagem';
   return <span className="truncate text-muted-foreground">{note}</span>;
 }

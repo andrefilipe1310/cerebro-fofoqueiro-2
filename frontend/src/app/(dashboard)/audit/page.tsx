@@ -79,13 +79,15 @@ export default function AuditPage() {
         <TextField label="Até" type="date" min={from ?? undefined} max={toDateInput(new Date())} value={to ?? ''} onChange={change('to')} />
       </div>
 
-      {isError ? <LoadError what="a auditoria" onRetry={refetch} />
+      {isError && !data ? <LoadError what="a auditoria" onRetry={refetch} />
         : !data ? <Skeleton />
         : !data.content.length ? (
           <EmptyState title="Nenhum registro com estes filtros" action={<Button variant="secondary" onClick={() => setParams({ action: null, person: null, from: null, to: null, page: null })}>Limpar filtros</Button>} />
         ) : (
           <>
-            <ul className="divide-y rounded-lg border bg-card text-sm">
+            <div className="rounded-lg border bg-card text-sm">
+              <div aria-hidden className="hidden gap-x-6 border-b px-4 py-2 text-muted-foreground md:grid md:grid-cols-[11rem_1fr_1.4fr_8rem]"><span>Quando</span><span>Quem</span><span>O que fez</span><span>Endereço IP</span></div>
+            <ul className="divide-y">
               {data.content.map((entry) => {
                 const [when, who, what, where, ip] = describe(entry);
                 return (
@@ -98,6 +100,7 @@ export default function AuditPage() {
                 );
               })}
             </ul>
+            </div>
             <Pagination page={page} pages={data.totalPages} total={data.totalElements} onChange={(p) => setParams({ page: p ? String(p) : null })} />
           </>
         )}

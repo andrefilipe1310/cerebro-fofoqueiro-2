@@ -21,7 +21,7 @@ export default function TwoFactorPage() {
 
   return (
     <>
-      <h1 className="font-display text-xl font-semibold">Código de verificação</h1>
+      <h1 className="font-display text-2xl font-semibold">Código de verificação</h1>
       <p className="mb-6 mt-2 text-sm text-muted-foreground">Abra seu aplicativo autenticador e digite o código de 6 números.</p>
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); verify.mutate(code); }}>
         <CodeField label="Código" autoFocus value={code} onChange={(value) => { setCode(value); if (value.length === 6) verify.mutate(value); }}

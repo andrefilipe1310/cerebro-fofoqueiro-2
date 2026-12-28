@@ -12,6 +12,7 @@ const format = (options: Intl.DateTimeFormatOptions) => {
 export const formatTime = format({ hour: '2-digit', minute: '2-digit', second: '2-digit' });
 export const formatHour = format({ hour: '2-digit', minute: '2-digit' });
 export const formatDay = format({ weekday: 'long', day: 'numeric', month: 'long' });
+export const formatShortDay = format({ weekday: 'short', day: '2-digit', month: 'short' });
 export const formatDateTime = format({ day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 export const formatRelative = (iso: string) => formatDistanceToNowStrict(new Date(iso), { addSuffix: true, locale: ptBR });

@@ -23,12 +23,12 @@ export default function WorkspacePage() {
   useEffect(() => {
     const pending = sessionStorage.getItem('pending_orgs');
     if (pending) setOrgs(JSON.parse(pending));
-    else router.replace('/overview');
+    else router.replace('/mosaic');
   }, [router]);
 
   return (
     <>
-      <h1 className="mb-6 font-display text-xl font-semibold">Onde você quer entrar?</h1>
+      <h1 className="mb-6 font-display text-2xl font-semibold">Onde você quer entrar?</h1>
       <ul className="divide-y rounded-lg border bg-card">
         {orgs.map((org) => (
           <li key={org.id}>

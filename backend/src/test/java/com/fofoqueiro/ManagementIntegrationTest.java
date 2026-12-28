@@ -99,6 +99,18 @@ class ManagementIntegrationTest extends IntegrationTestBase {
         call(token, put("/api/v1/organizations/me").content("{\"logo_url\":\"javascript:alert(1)\"}")).andExpect(status().isBadRequest());
     }
 
+    // ─── Locais ──────────────────────────────────────────────────────────────
+
+    @Test
+    void createdPlaceIsListedOnlyForItsOrganization() throws Exception {
+        String token = memberOf(createOrganization(5, 5), "OPERATOR");
+        String stranger = memberOf(createOrganization(5, 5), "ADMIN");
+
+        call(token, post("/api/v1/locations").content("{\"name\":\"Galpão\"}")).andExpect(status().isCreated());
+        call(token, get("/api/v1/locations")).andExpect(jsonPath("$[0].name").value("Galpão"));
+        call(stranger, get("/api/v1/locations")).andExpect(jsonPath("$").isEmpty());
+    }
+
     // ─── Alertas ─────────────────────────────────────────────────────────────
 
     @Test

@@ -32,7 +32,7 @@ export default function LoginPage() {
 
   return (
     <>
-      <h1 className="mb-6 font-display text-xl font-semibold">Entrar</h1>
+      <h1 className="mb-6 font-display text-2xl font-semibold">Entrar</h1>
       <Suspense><Reason /></Suspense>
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); login.mutate(); }}>
         <TextField label="E-mail" type="email" name="email" autoComplete="username" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} />

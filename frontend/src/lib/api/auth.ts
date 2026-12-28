@@ -21,7 +21,7 @@ export const authApi = {
 };
 
 /** Guarda o que o login devolveu e diz para onde ir em seguida. */
-export function continueLogin(response: LoginResponse): '/2fa' | '/workspace' | '/overview' {
+export function continueLogin(response: LoginResponse): '/2fa' | '/workspace' | '/mosaic' {
   if (response.requires_2fa) {
     sessionStorage.setItem('temp_token', response.temp_token ?? '');
     return '/2fa';
@@ -33,5 +33,5 @@ export function continueLogin(response: LoginResponse): '/2fa' | '/workspace' | 
   }
   clearSession();
   storeTokens(response);
-  return '/overview';
+  return '/mosaic';
 }

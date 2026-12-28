@@ -3,7 +3,7 @@
 // @responsibility Aplica a cor da marca do revendedor nas telas
 // @see docs/MULTI_TENANCY.md#white-label
 
-export const DEFAULT_COLOR = '#E8A020';
+export const DEFAULT_COLOR = '#08638F';
 
 const PRIMARY = /--primary:\s*(#[0-9a-f]{6}|\d{1,3}(?:\.\d+)?\s+\d{1,3}(?:\.\d+)?%\s+\d{1,3}(?:\.\d+)?%)/i;
 
@@ -48,15 +48,18 @@ function luminance(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+const onTop = (hex: string) => (luminance(hex) > 0.25 ? '207 60% 7%' : '0 0% 100%');
+
+/** Vale para os dois modos: a mesma cor é clareada ou escurecida quando sumiria no fundo. */
 export function applyColor(hex: string | null) {
-  const root = document.documentElement.style;
-  if (!hex) {
-    ['--primary', '--primary-foreground', '--primary-text'].forEach((name) => root.removeProperty(name));
-    return;
-  }
+  document.getElementById('marca')?.remove();
+  if (!hex) return;
   const [h, s, l] = hexToHsl(hex);
-  root.setProperty('--primary', round([h, s, l]));
-  root.setProperty('--primary-foreground', luminance(hex) > 0.25 ? '225 30% 7%' : '0 0% 100%');
-  // Como texto sobre o fundo escuro, uma cor escura da marca ficaria ilegível
-  root.setProperty('--primary-text', round([h, s, Math.max(l, 62)]));
+  const night: [number, number, number] = [h, s, Math.max(l, 40)];
+  const style = document.createElement('style');
+  style.id = 'marca';
+  style.textContent = `
+    :root { --primary: ${round([h, s, l])}; --primary-foreground: ${onTop(hex)}; --primary-text: ${round([h, s, Math.min(l, 32)])}; }
+    .dark { --primary: ${round(night)}; --primary-foreground: ${onTop(hslToHex(night))}; --primary-text: ${round([h, s, Math.max(l, 66)])}; }`;
+  document.head.append(style);
 }

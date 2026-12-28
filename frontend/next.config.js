@@ -9,7 +9,7 @@ const nextConfig = {
   ...(process.env.NEXT_BUILD_STANDALONE === 'true' ? { output: 'standalone' } : {}),
   reactStrictMode: true,
   async redirects() {
-    return [{ source: '/', destination: '/overview', permanent: false }];
+    return [{ source: '/', destination: '/mosaic', permanent: false }];
   },
   images: {
     remotePatterns: [

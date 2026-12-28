@@ -8,29 +8,54 @@
 @tailwind utilities;
 
 @layer base {
+  /* Modo claro. O azul é só para ação e gravação; verde, âmbar e vermelho são só estado da câmera */
   :root {
-    --background: 225 16% 6.5%;
-    --card: 225 13% 10%;
-    --raised: 225 11% 14%;
-    --border: 225 10% 20%;
-    --input: 225 10% 28%;
-    --foreground: 40 22% 92%;
-    --muted-foreground: 225 9% 66%;
+    color-scheme: light;
+    --background: 204 24% 94%;
+    --card: 0 0% 100%;
+    --raised: 204 24% 91%;
+    --border: 204 16% 83%;
+    --input: 204 11% 55%;
+    --foreground: 206 42% 11%;
+    --muted-foreground: 206 15% 36%;
 
-    --primary: 36 82% 52%;
-    --primary-foreground: 225 30% 7%;
-    --primary-text: 36 82% 62%;
+    --primary: 201 90% 31%;
+    --primary-foreground: 0 0% 100%;
+    --primary-text: 201 92% 29%;
 
-    /* Estados: nunca usados como enfeite */
-    --success: 152 52% 52%;
-    --danger: 4 82% 67%;
-    --danger-solid: 4 66% 47%;
+    --success: 158 86% 23%;
+    --warning: 30 96% 33%;
+    --danger: 2 70% 44%;
+    --danger-solid: 2 68% 44%;
+
+    /* Fundo do vídeo, igual nos dois modos: claro em volta da imagem esconde o que há nas cenas escuras */
+    --stage: 207 36% 5%;
 
     --radius: 0.5rem;
   }
 
-  html {
+  /* Modo noturno. A mesma classe deixa escuro só um pedaço da tela, como a área do vídeo no modo claro */
+  .dark {
     color-scheme: dark;
+    --background: 207 33% 7%;
+    --card: 207 28% 10.5%;
+    --raised: 207 23% 16%;
+    --border: 207 19% 20%;
+    --input: 206 13% 40%;
+    --foreground: 200 22% 93%;
+    --muted-foreground: 204 13% 68%;
+
+    --primary: 196 88% 50%;
+    --primary-foreground: 207 60% 7%;
+    --primary-text: 195 84% 63%;
+
+    --success: 156 58% 52%;
+    --warning: 40 92% 60%;
+    --danger: 3 88% 71%;
+    --danger-solid: 2 66% 46%;
+  }
+
+  html {
     -webkit-tap-highlight-color: transparent;
   }
   * {
@@ -57,6 +82,16 @@
   .bg-gap {
     background-image: repeating-linear-gradient(-45deg, hsl(var(--input) / 0.55) 0 1px, transparent 1px 5px);
   }
+  /* Janela de vídeo vazia: cantos de enquadramento, como no visor de uma câmera */
+  .viewfinder {
+    --c: hsl(var(--foreground) / 0.35);
+    background:
+      linear-gradient(var(--c) 0 0) 0 0 / 14px 1px, linear-gradient(var(--c) 0 0) 0 0 / 1px 14px,
+      linear-gradient(var(--c) 0 0) 100% 0 / 14px 1px, linear-gradient(var(--c) 0 0) 100% 0 / 1px 14px,
+      linear-gradient(var(--c) 0 0) 0 100% / 14px 1px, linear-gradient(var(--c) 0 0) 0 100% / 1px 14px,
+      linear-gradient(var(--c) 0 0) 100% 100% / 14px 1px, linear-gradient(var(--c) 0 0) 100% 100% / 1px 14px;
+    background-repeat: no-repeat;
+  }
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);
   }
@@ -66,26 +101,35 @@
   from { position: absolute; visibility: hidden; }
 }
 
-/* Mapa: as imagens do OpenStreetMap são claras; o filtro as deixa no tom do resto do sistema */
-.leaflet-container {
+/* div. na frente: o CSS do Leaflet carrega depois e venceria com o mesmo peso */
+div.leaflet-container {
   background: hsl(var(--card));
   font: inherit;
   /* Mantém os controles do mapa abaixo de menus e janelas */
   isolation: isolate;
 }
 .leaflet-tile-pane {
+  filter: saturate(0.55);
+}
+/* As imagens do OpenStreetMap são claras; no modo noturno, o filtro as deixa no tom do sistema */
+.dark .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.88) saturate(0.4);
 }
-.leaflet-container .leaflet-popup-content-wrapper,
-.leaflet-container .leaflet-popup-tip,
-.leaflet-container .leaflet-bar a {
+div.leaflet-container .leaflet-popup-content-wrapper,
+div.leaflet-container .leaflet-popup-tip,
+div.leaflet-container .leaflet-bar a {
   background: hsl(var(--raised));
   color: hsl(var(--foreground));
   border-color: hsl(var(--border));
 }
-.leaflet-container .leaflet-control-attribution {
+div.leaflet-container .leaflet-control-attribution {
   background: hsl(var(--background) / 0.8);
   color: hsl(var(--muted-foreground));
+  font-size: 0.75rem;
+}
+div.leaflet-container .leaflet-control-attribution a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 @media (prefers-reduced-motion: reduce) {

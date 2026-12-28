@@ -7,7 +7,7 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useAcknowledge } from '@/lib/hooks/useAlerts';
 import { cn } from '@/lib/utils/cn';
-import { formatDateTime, formatDuration, formatRelative } from '@/lib/utils/date';
+import { formatDateTime, formatDuration, formatRelative, formatTime } from '@/lib/utils/date';
 import { usePermissions } from '@/stores/auth.store';
 import type { Alert } from '@/types';
 
@@ -34,11 +34,11 @@ export function AlertRow({ alert, compact }: { alert: Alert; compact?: boolean }
         <p className="break-words font-medium">{alert.message}</p>
         <p className="mt-0.5 text-muted-foreground">
           <time dateTime={alert.triggered_at} title={formatDateTime(alert.triggered_at)}>
-            {compact ? formatRelative(alert.triggered_at) : formatDateTime(alert.triggered_at)}
+            {compact ? formatRelative(alert.triggered_at) : <span className="font-mono">{formatTime(new Date(alert.triggered_at))}</span>}
           </time>
           {note && <> · {note}</>}
           {alert.type === 'CAMERA_OFFLINE' && (
-            <> · <Link href={`/recordings?camera=${alert.camera_id}&at=${Date.parse(alert.triggered_at) - 60_000}`} className="text-primary-text underline-offset-4 hover:underline">Ver o que gravou antes</Link></>
+            <> · <Link href={`/recordings?camera=${alert.camera_id}&at=${Date.parse(alert.triggered_at) - 60_000}`} className="text-primary-text underline underline-offset-4">Ver gravação de antes</Link></>
           )}
         </p>
       </div>

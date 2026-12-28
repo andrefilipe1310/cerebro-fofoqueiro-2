@@ -2,7 +2,7 @@
 // @path frontend/src/app/(dashboard)/team/page.tsx
 // @owner frontend
 // @responsibility Quem tem acesso à organização e o que cada pessoa pode fazer
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
@@ -45,7 +45,7 @@ export default function TeamPage() {
     refresh();
   };
 
-  if (isError) return <LoadError what="a equipe" onRetry={refetch} />;
+  if (isError && !team) return <LoadError what="a equipe" onRetry={refetch} />;
   const full = !!team && !!org && team.length >= org.max_users;
 
   return (
@@ -56,22 +56,26 @@ export default function TeamPage() {
       {full && <p className="mb-4 text-sm text-muted-foreground">O plano chegou ao limite de pessoas. Remova alguém para adicionar outra.</p>}
 
       {!team ? <Skeleton rows={3} /> : (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="max-w-5xl divide-y rounded-lg border bg-card">
           {team.map((user) => (
             <li key={user.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/15 font-display font-semibold uppercase text-primary-text">{user.email[0]}</span>
               <div className="min-w-0 flex-1 basis-60">
                 <p className="truncate font-medium">{user.email}{user.id === me?.id && <span className="font-normal text-muted-foreground"> (você)</span>}</p>
                 <p className="text-sm text-muted-foreground">
-                  {ROLES[user.role].can}{!user.totp_enabled && ' Entra só com senha.'}
+                  {ROLES[user.role].can}
                 </p>
               </div>
+              <span className={cn('flex items-center gap-1.5 text-sm', user.totp_enabled ? 'text-success' : 'text-muted-foreground')}>
+                {user.totp_enabled ? <ShieldCheck aria-hidden className="h-4 w-4" /> : <ShieldOff aria-hidden className="h-4 w-4" />} {user.totp_enabled ? 'Duas etapas' : 'Só senha'}
+              </span>
               {user.id !== me?.id ? (
                 <div className="flex items-center gap-2">
                   <select aria-label={`Acesso de ${user.email}`} value={user.role} disabled={changeRole.isPending} className={cn(inputClass, 'w-44')}
                     onChange={(e) => changeRole.mutate({ user, role: e.target.value as UserRole })}>{roleOptions}</select>
                   <Button variant="ghost" icon aria-label={`Remover ${user.email}`} onClick={() => setRemoving(user)}><Trash2 aria-hidden className="h-4 w-4" /></Button>
                 </div>
-              ) : <span className="px-3 text-sm text-muted-foreground">{ROLES[user.role].label}</span>}
+              ) : <span className="w-[13.5rem] px-3 text-sm font-medium">{ROLES[user.role].label}</span>}
             </li>
           ))}
         </ul>

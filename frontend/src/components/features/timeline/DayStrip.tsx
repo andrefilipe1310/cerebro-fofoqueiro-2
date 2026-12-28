@@ -22,7 +22,7 @@ export function DayStrip({ from, to, segments, className }: DayStripProps) {
         return (
           <span
             key={segment.start}
-            className="absolute inset-y-0 min-w-px bg-primary/80"
+            className="absolute inset-y-0 min-w-px bg-primary"
             style={{ left: `${left}%`, width: `${percent(Date.parse(segment.end)) - left}%` }}
           />
         );

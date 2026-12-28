@@ -32,7 +32,9 @@ const config: Config = {
           foreground: 'hsl(var(--primary-foreground) / <alpha-value>)',
           text: 'hsl(var(--primary-text) / <alpha-value>)',
         },
+        stage: 'hsl(var(--stage) / <alpha-value>)',
         success: 'hsl(var(--success) / <alpha-value>)',
+        warning: 'hsl(var(--warning) / <alpha-value>)',
         danger: {
           DEFAULT: 'hsl(var(--danger) / <alpha-value>)',
           solid: 'hsl(var(--danger-solid) / <alpha-value>)',

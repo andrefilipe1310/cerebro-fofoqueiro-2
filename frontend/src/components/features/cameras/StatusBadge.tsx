@@ -7,7 +7,7 @@ import type { CameraStatus } from '@/types';
 export const STATUS: Record<CameraStatus, { label: string; dot: string; text: string }> = {
   ONLINE: { label: 'No ar', dot: 'bg-success', text: 'text-success' },
   OFFLINE: { label: 'Fora do ar', dot: 'bg-danger', text: 'text-danger' },
-  UNKNOWN: { label: 'Conectando', dot: 'bg-muted-foreground', text: 'text-muted-foreground' },
+  UNKNOWN: { label: 'Conectando', dot: 'bg-warning', text: 'text-warning' },
 };
 
 export function StatusDot({ status, className }: { status: CameraStatus; className?: string }) {

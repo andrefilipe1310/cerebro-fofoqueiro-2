@@ -30,9 +30,6 @@ public class Location {
     @Column(precision = 11, scale = 8)
     private BigDecimal lng;
 
-    @Column(name = "map_bounds", columnDefinition = "jsonb")
-    private String mapBounds;
-
     @Column(name = "created_at", insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
