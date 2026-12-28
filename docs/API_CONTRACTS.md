@@ -371,7 +371,7 @@ Retorna URL do stream ao vivo (WebRTC via WHEP).
 }
 ```
 
-A URL gerada contém um token assinado válido por 1 hora. MediaMTX valida via webhook de auth. Ver [MEDIA_PIPELINE.md](./MEDIA_PIPELINE.md).
+A URL gerada contém um token assinado válido por 12 horas, que o MediaMTX confere sem consultar o backend. Ver [ADR-015](./ARCHITECTURE.md#adr-015).
 
 ---
 

@@ -57,12 +57,12 @@ logDestinations: [stdout]
 api: yes
 apiAddress: :9997
 
-# Autenticação via webhook — backend valida acesso por tenant
-authMethod: http
-authHTTPAddress: http://backend:8080/internal/media/auth
-authHTTPExclude:
-  - action: publish
-    # câmeras publicam sem auth (o path já garante isolamento)
+# Token assinado pelo backend e conferido aqui, com a chave pública servida pelo nginx (ADR-015)
+authMethod: jwt
+authJWTJWKS: http://nginx:8081/jwks.json
+authJWTInHTTPQuery: yes
+authJWTExclude:
+  - action: api
 
 # Configuração de protocols disponíveis
 protocols: [tcp, udp, webrtc, hls]

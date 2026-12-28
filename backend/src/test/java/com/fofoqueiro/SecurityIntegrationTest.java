@@ -5,9 +5,14 @@
 package com.fofoqueiro;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fofoqueiro.shared.security.MediaTokenService;
 import dev.samstevens.totp.code.DefaultCodeGenerator;
 import dev.samstevens.totp.code.HashingAlgorithm;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Jwks;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.messaging.converter.StringMessageConverter;
@@ -23,7 +28,12 @@ import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 
 import java.lang.reflect.Type;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.PublicKey;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -40,6 +50,9 @@ class SecurityIntegrationTest extends IntegrationTestBase {
 
     @LocalServerPort int port;
     @Autowired SimpMessagingTemplate broker;
+    @Autowired MediaTokenService mediaTokens;
+    @Value("${mediamtx.jwks-file}") Path jwksFile;
+    @Value("${jwt.secret}") String jwtSecret;
 
     // ─── 2FA ─────────────────────────────────────────────────────────────────
 
@@ -210,25 +223,44 @@ class SecurityIntegrationTest extends IntegrationTestBase {
 
     // ─── Vídeo ───────────────────────────────────────────────────────────────
 
+    /** O MediaMTX confere o token sozinho, com a chave deste arquivo: é o que mantém o vídeo com o backend parado. */
     @Test
-    void streamTokenOnlyReadsItsOwnCameraAndNeverPublishes() throws Exception {
+    void videoTokenIsVerifiableWithThePublishedKeyAndOnlyAllowsItsOwnCamera() throws Exception {
         String camera = createCamera("Vídeo");
-        String token = streamToken(camera);
-        String path = "org_" + DEMO_ORG + "/camera_" + camera + "/main";
 
-        media("read", path, token).andExpect(status().isOk());
-        media("publish", path, token).andExpect(status().isForbidden());
-        media("read", "org_" + ACME_ORG + "/camera_" + camera + "/main", token).andExpect(status().isForbidden());
-        media("read", path, "outro").andExpect(status().isForbidden());
+        Claims live = videoClaims(streamToken(camera));
+
+        assertThat(live.get("mediamtx_permissions")).asList().containsExactly(
+                Map.of("action", "read", "path", "org_" + DEMO_ORG + "/camera_" + camera + "/main"));
+        assertThat(live.getExpiration()).isBetween(Instant.now().plus(Duration.ofHours(11)), Instant.now().plus(Duration.ofHours(12)));
     }
 
     @Test
-    void deletedCameraStopsStreaming() throws Exception {
-        String camera = createCamera("Removida");
-        String token = streamToken(camera);
-        mvc.perform(as(delete("/api/v1/cameras/" + camera))).andExpect(status().isNoContent());
+    void recordingTokenLastsLessAndDoesNotOpenTheLiveVideo() throws Exception {
+        String path = "org_" + DEMO_ORG + "/camera_x/main";
 
-        media("read", "org_" + DEMO_ORG + "/camera_" + camera + "/main", token).andExpect(status().isForbidden());
+        Claims playback = videoClaims(mediaTokens.playback(path).value());
+
+        assertThat(playback.get("mediamtx_permissions")).asList().containsExactly(Map.of("action", "playback", "path", path));
+        assertThat(playback.getExpiration()).isBefore(Instant.now().plus(Duration.ofMinutes(61)));
+    }
+
+    @Test
+    void videoTokenIsNotASessionAndPublishedKeyHasNoPrivatePart() throws Exception {
+        String token = streamToken(createCamera("Vídeo"));
+
+        mvc.perform(get("/api/v1/cameras").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+        assertThat(json.readTree(Files.readString(jwksFile)).at("/keys/0").has("d")).isFalse();
+    }
+
+    @Test
+    void tokenIssuedBeforeARestartIsStillValid() throws Exception {
+        String before = streamToken(createCamera("Vídeo"));
+        Path other = Files.createTempDirectory("jwks").resolve("k.json");
+        new MediaTokenService(jwtSecret, other);
+
+        assertThat(Files.readString(other)).isEqualTo(Files.readString(jwksFile));
+        videoClaims(before);
     }
 
     @Test
@@ -305,8 +337,9 @@ class SecurityIntegrationTest extends IntegrationTestBase {
         return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
-    private ResultActions media(String action, String path, String token) throws Exception {
-        return send("/internal/media/auth", "{\"action\":\"" + action + "\",\"path\":\"" + path + "\",\"query\":\"token=" + token + "\"}");
+    private Claims videoClaims(String token) throws Exception {
+        var published = Jwks.setParser().build().parse(Files.readString(jwksFile)).getKeys().iterator().next();
+        return Jwts.parser().verifyWith((PublicKey) published.toKey()).build().parseSignedClaims(token).getPayload();
     }
 
     private String streamToken(String camera) throws Exception {

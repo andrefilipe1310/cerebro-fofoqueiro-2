@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
@@ -201,11 +202,9 @@ class ManagementIntegrationTest extends IntegrationTestBase {
         String url = json.readTree(call(memberOf(org, "OPERATOR"), get(clip)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString()).get("url").asText();
         String token = url.replaceAll(".*token=([^&]+).*", "$1");
-        for (var expected : List.of(List.of("playback", 200), List.of("publish", 403))) {
-            mvc.perform(post("/internal/media/auth").contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"action\":\"" + expected.get(0) + "\",\"path\":\"org_" + org + "/camera_" + camera + "/main\",\"query\":\"token=" + token + "\"}"))
-                    .andExpect(status().is((int) expected.get(1)));
-        }
+        // O conteúdo do token é conferido em SecurityIntegrationTest
+        String payload = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
+        assertThat(json.readTree(payload).at("/mediamtx_permissions/0/path").asText()).isEqualTo("org_" + org + "/camera_" + camera + "/main");
     }
 
     // ─── Apoio ───────────────────────────────────────────────────────────────

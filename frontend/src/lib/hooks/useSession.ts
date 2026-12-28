@@ -4,6 +4,7 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { authApi } from '@/lib/api/auth';
+import { lastKnown } from '@/lib/api/lastKnown';
 import { orgsApi } from '@/lib/api/orgs';
 import { clearSession } from '@/lib/api/session';
 import { applyColor, colorFromCss } from '@/lib/utils/branding';
@@ -13,11 +14,13 @@ export function useSession() {
   const { user, org, setSession } = useAuthStore();
   const { data, isError, refetch } = useQuery({
     queryKey: ['session'],
-    queryFn: async () => {
-      const [me, current] = await Promise.all([authApi.me(), orgsApi.current()]);
-      return { me, current };
-    },
+    queryFn: () =>
+      lastKnown('session', async () => {
+        const [me, current] = await Promise.all([authApi.me(), orgsApi.current()]);
+        return { me, current };
+      }),
     enabled: !user,
+    refetchInterval: (query) => (query.state.status === 'error' ? 5_000 : false),
   });
 
   useEffect(() => {

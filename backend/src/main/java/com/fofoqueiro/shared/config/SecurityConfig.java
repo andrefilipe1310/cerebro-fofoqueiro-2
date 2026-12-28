@@ -56,7 +56,6 @@ public class SecurityConfig {
                                  "/api/v1/auth/select-org",
                                  "/api/v1/auth/2fa/verify").permitAll()
                 .requestMatchers("/api/v1/organizations/config").permitAll()
-                .requestMatchers("/internal/media/auth").permitAll()
                 .requestMatchers("/ws/**").permitAll()
                 .anyRequest().authenticated()
             )

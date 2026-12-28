@@ -172,16 +172,17 @@ public class AuthService {
     public void logout(String accessToken, UUID orgId) {
         try {
             Claims claims = jwtService.validateAndExtractClaims(accessToken);
+            UUID userId = UUID.fromString(claims.getSubject());
+            refreshTokenRepository.revokeAllByUserId(userId);
+            userRepository.findById(userId).ifPresent(user -> publishAuthEvent(user, orgId, "USER_LOGGED_OUT"));
+            // Por último: sem o Redis, a sessão ainda deixa de ser renovada
             long remainingMs = jwtService.getRemainingMs(claims);
             if (remainingMs > 0) {
                 redisTemplate.opsForValue().set("blacklist:" + accessToken, "1",
                         remainingMs, TimeUnit.MILLISECONDS);
             }
-            UUID userId = UUID.fromString(claims.getSubject());
-            refreshTokenRepository.revokeAllByUserId(userId);
-            userRepository.findById(userId).ifPresent(user -> publishAuthEvent(user, orgId, "USER_LOGGED_OUT"));
         } catch (Exception e) {
-            log.warn("Logout com token inválido: {}", e.getMessage());
+            log.warn("Logout incompleto: {}", e.getMessage());
         }
     }
 

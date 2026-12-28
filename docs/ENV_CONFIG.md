@@ -80,6 +80,7 @@ Em desenvolvimento, `docker compose --profile storage up` liga um storage local 
 | `MEDIAMTX_HLS_URL` | `http://localhost:8888` | ✅ | URL pública do HLS | Backend |
 | `MEDIAMTX_PUBLIC_URL` | `https://media.dominio.com` | ✅ | URL pública do MediaMTX (usada para gerar URLs de stream) | Backend + Frontend |
 | `MEDIAMTX_PLAYBACK_URL` | `http://localhost:9996` | ✅ | URL pública das gravações | Backend |
+| `MEDIAMTX_JWKS_FILE` | `/media-keys/jwks.json` | ✅ | Onde o backend grava a chave pública dos tokens de vídeo. O nginx serve esse arquivo ao MediaMTX | Backend |
 | `MEDIA_HOSTS` | `localhost,192.168.0.10` | ⚠️ | Endereços por onde o navegador recebe o vídeo WebRTC. Inclua o IP do servidor para abrir o site em outro aparelho | MediaMTX |
 | `RECORDING_MAX_RETENTION_DAYS` | `1` | ⚠️ | Dias de gravação guardados em disco, mesmo que o plano permita mais. `0` = só o limite do plano | Backend |
 | `MEDIAMTX_RTMP_PORT` | `1935` | ⚠️ | Porta RTMP (se cameras publicarem via RTMP) | MediaMTX |
@@ -153,7 +154,7 @@ cp .env.example .env
 1. Baixe o binário ou use a imagem Docker: `bluenviron/mediamtx:1.23.0`
 2. Configure `mediamtx.yml` (ver [MEDIA_PIPELINE.md](./MEDIA_PIPELINE.md))
 3. A API REST de admin fica em `http://host:9997/v3/`
-4. A API de admin não tem autenticação: não exponha a porta 9997. Configure o webhook de auth apontando para o backend
+4. A API de admin não tem autenticação: não exponha a porta 9997. O acesso ao vídeo é conferido com a chave que o backend grava em `MEDIAMTX_JWKS_FILE` ([ADR-015](./ARCHITECTURE.md#adr-015))
 
 ### 10.3 SendGrid (E-mail)
 

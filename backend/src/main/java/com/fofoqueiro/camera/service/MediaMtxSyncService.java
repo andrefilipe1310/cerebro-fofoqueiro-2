@@ -43,6 +43,7 @@ public class MediaMtxSyncService {
         List<Camera> cameras = cameraRepository.findAllActive();
         log.info("Registrando {} câmeras no MediaMTX", cameras.size());
         cameras.forEach(this::register);
+        refreshTokenKey();
     }
 
     /** O MediaMTX guarda os registros só em memória: se ele reiniciar, todas as câmeras somem. */
@@ -62,9 +63,9 @@ public class MediaMtxSyncService {
 
     public void register(Camera camera) {
         if (camera.getRtspUrlEncrypted() == null) return;
-        unregister(camera);
         try {
-            restTemplate.postForEntity(pathUri("add", camera),
+            // "replace" cria ou atualiza. Se nada mudou, o MediaMTX não mexe na câmera e quem está assistindo não percebe
+            restTemplate.postForEntity(pathUri("replace", camera),
                     Map.of("source", encryptionService.decrypt(camera.getRtspUrlEncrypted()),
                             "sourceOnDemand", false,
                             "record", camera.isRecordingEnabled(),
@@ -83,6 +84,15 @@ public class MediaMtxSyncService {
             // Já não estava registrada
         } catch (RestClientException e) {
             log.warn("Falha ao remover {} do MediaMTX: {}", camera.mediaPath(), e.getMessage());
+        }
+    }
+
+    /** O MediaMTX guarda a chave por uma hora; sem isto, trocar o JWT_SECRET deixaria o vídeo recusado até lá. */
+    private void refreshTokenKey() {
+        try {
+            restTemplate.postForEntity(mediamtxApiUrl + "/v3/auth/jwks/refresh", null, String.class);
+        } catch (RestClientException e) {
+            log.warn("MediaMTX não releu a chave dos tokens de vídeo: {}", e.getMessage());
         }
     }
 

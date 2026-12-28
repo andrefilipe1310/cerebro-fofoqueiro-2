@@ -250,7 +250,6 @@ Usado para queries que precisam de resposta imediata no fluxo de request do usu�
 | Buscar config do tenant | Camera Service | Redis cache (preenchido pelo Organization Service) | Redis GET |
 | Validar limite de câmeras | Camera Service | Redis cache do Organization Service | Redis GET |
 | Gerar stream URL | Camera Service | MediaMTX Admin API | REST HTTP |
-| Auth webhook de stream | MediaMTX | Camera Service (`/internal/media/auth`) | REST HTTP + mTLS |
 | Buscar status de câmera | Alert Service | Redis (preenchido pelo CHMS) | Redis GET |
 
 ### 3.2 Assíncrona (Kafka)
@@ -494,16 +493,14 @@ API Gateway (valida JWT, injeta X-Tenant-Id, X-User-Id)
   ▼
 Camera Service
   │ decripta rtsp_url (AES-256 + chave do Secrets Manager)
-  │ gera token de stream assinado (HMAC, TTL 1h)
+  │ gera token de stream assinado (Ed25519, TTL 12h)
   │ retorna: { url: "https://media.x.com/tenant_T/camera_C/main/whep?token=..." }
   ▼
 Browser inicializa RTCPeerConnection com URL WHEP
   │ POST para MediaMTX com SDP Offer + token
   ▼
 MediaMTX recebe o POST
-  │ chama webhook: POST /internal/media/auth (mTLS → Camera Service)
-  │ Camera Service valida token HMAC + tenant_id + camera_id
-  │ responde 200 (autorizado)
+  │ confere sozinho a assinatura, a validade e o path do token (ADR-015)
   ▼
 MediaMTX negocia ICE e retorna SDP Answer
   ▼
@@ -578,6 +575,7 @@ Retention Cleanup Job (CronJob Kubernetes, diário às 2h UTC)
 | ADR-012 | MediaMTX sem transcodificação por padrão | Transcodificar sempre | CPU ~4x menor; câmeras modernas já enviam H.264/H.265 compatível |
 | ADR-013 | Schema por serviço no mesmo PostgreSQL | Database por serviço | Simplicidade operacional no MVP; migração para DB separado é incremental |
 | ADR-014 | Backend único com módulos, sem Kafka e sem Kong | 8 microserviços + Kafka + Kong | Ver [10.1](#adr-014) |
+| ADR-015 | Vídeo ao vivo independente do backend | Autorizar cada acesso no backend | Ver [10.2](#adr-015) |
 
 ### 10.1 ADR-014: backend único com módulos {#adr-014}
 
@@ -590,7 +588,7 @@ Retention Cleanup Job (CronJob Kubernetes, diário às 2h UTC)
 ```
 Browser ── nginx (:8000 e :80) ── backend (:8080) ── PostgreSQL (um schema por módulo)
    │                                 │  └────────── Redis (sessões e cache)
-   └── MediaMTX (HLS/WebRTC) ◄───────┘ API e webhook de autenticação
+   └── MediaMTX (HLS/WebRTC) ◄───────┘ API de administração
 ```
 
 - Um processo Spring Boot, com um pacote por módulo: `auth`, `tenant`, `camera`, `chms`, `recording`, `alert`, `notification`, `audit`. O que é comum fica em `shared`.
@@ -608,6 +606,36 @@ Browser ── nginx (:8000 e :80) ── backend (:8080) ── PostgreSQL (um 
 - O banco não impede mais um módulo de escrever no schema de outro, nem protege o `audit` de um backend comprometido.
 
 **Quando rever.** Quando um módulo precisar de escala própria. O primeiro candidato é o `chms`, pelo número de câmeras.
+
+### 10.2 ADR-015: o vídeo não depende do resto {#adr-015}
+
+**Status:** aceita em dezembro de 2026.
+
+**Contexto.** A câmera na tela é a prioridade do produto, mas dependia de tudo: o MediaMTX perguntava ao backend a cada acesso, a tela trocava os vídeos por um erro quando a lista de câmeras falhava, e nenhum container voltava sozinho.
+
+**Decisão.**
+
+- O backend assina um token por câmera e o MediaMTX confere a assinatura com uma chave pública. O par sai do `JWT_SECRET`, então os tokens continuam valendo depois de reiniciar. O backend grava a chave no volume `media_keys` e o nginx a serve na porta 8081, que não é publicada.
+- O navegador guarda a última lista de câmeras, a sessão e o endereço de cada vídeo (`lib/api/lastKnown.ts`), e usa essas cópias quando o servidor não responde.
+- Reiniciar o backend atualiza as câmeras no MediaMTX em vez de recadastrá-las, sem cortar o vídeo.
+- O Redis virou opcional para ver câmeras. Sem ele, só o 2FA para de funcionar.
+- Todos os containers usam `restart: unless-stopped`.
+
+**O que cada queda causa.**
+
+| Parou | Vídeo ao vivo | O que para |
+|---|---|---|
+| Backend, PostgreSQL ou nginx | Continua, inclusive ao recarregar a página e se a câmera cair e voltar | Login, alertas, cadastro, gravações |
+| Redis | Continua | Login com 2FA |
+| Site | Continua na tela já aberta | Abrir ou recarregar a página |
+| MediaMTX | Para, e volta sozinho segundos depois de ele subir | Vídeo e gravação |
+
+**Custos aceitos.**
+
+- Um endereço de vídeo não pode ser cancelado antes de vencer. O prazo subiu de 1 para 12 horas, que é também o limite para a tela reconectar com o backend parado.
+- Com o Redis parado, um token de sessão continua aceito por até 15 minutos depois do logout.
+- O MediaMTX guarda as câmeras só em memória. Se ele reiniciar com o backend parado, as câmeras só voltam quando o backend voltar.
+- O MediaMTX busca a chave de novo a cada hora. Com o nginx parado nesse momento, quem já assiste continua, mas novas conexões falham até ele voltar.
 
 ---
 
