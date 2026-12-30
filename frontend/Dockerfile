@@ -1,6 +1,6 @@
 # @path frontend/Dockerfile
 # @owner frontend
-# @responsibility Multi-stage build do frontend Next.js 14 — standalone output para container mínimo
+# @responsibility Multi-stage build do frontend Next.js 15 — standalone output para container mínimo
 # @see docs/TECH_STACK.md#frontend
 
 # Stage 1: deps — instala dependências

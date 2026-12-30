@@ -34,7 +34,7 @@ async function whyItFailed(url: string): Promise<string> {
   }
 }
 
-export function usePlayback(videoRef: RefObject<HTMLVideoElement>, cameraId: string | undefined, segments: Segment[]) {
+export function usePlayback(videoRef: RefObject<HTMLVideoElement | null>, cameraId: string | undefined, segments: Segment[]) {
   const [status, setStatus] = useState<PlaybackStatus>('idle');
   const [message, setMessage] = useState('');
   const [position, setPosition] = useState<number | null>(null);
