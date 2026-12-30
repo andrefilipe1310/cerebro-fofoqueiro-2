@@ -16,7 +16,7 @@ export function DayStrip({ from, to, segments, className }: DayStripProps) {
   const span = to.getTime() - start;
   const percent = (time: number) => ((Math.min(Math.max(time, start), start + span) - start) / span) * 100;
   return (
-    <div aria-hidden className={cn('bg-gap relative h-6 overflow-hidden rounded-sm border', className)}>
+    <div aria-hidden className={cn('relative h-6 overflow-hidden bg-raised', className)}>
       {segments.map((segment) => {
         const left = percent(Date.parse(segment.start));
         return (

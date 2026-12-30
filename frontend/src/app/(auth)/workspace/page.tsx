@@ -29,11 +29,11 @@ export default function WorkspacePage() {
   return (
     <>
       <h1 className="mb-6 font-display text-2xl font-semibold">Onde você quer entrar?</h1>
-      <ul className="divide-y rounded-lg border bg-card">
+      <ul className="registro">
         {orgs.map((org) => (
           <li key={org.id}>
-            <button type="button" disabled={enter.isPending || enter.isSuccess} onClick={() => enter.mutate(org)} className="flex w-full items-center gap-4 p-4 text-left transition-colors hover:bg-raised disabled:opacity-60">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-raised font-display font-semibold text-primary-text">
+            <button type="button" disabled={enter.isPending || enter.isSuccess} onClick={() => enter.mutate(org)} className="flex w-full items-center gap-4 px-2 py-4 text-left transition-colors hover:bg-raised disabled:opacity-60">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-raised font-semibold">
                 {/* eslint-disable-next-line @next/next/no-img-element -- o endereço é livre, fora do que o next/image aceita */}
                 {org.logo_url ? <img src={org.logo_url} alt="" width={40} height={40} className="h-full w-full object-contain" /> : org.name.slice(0, 1).toUpperCase()}
               </span>

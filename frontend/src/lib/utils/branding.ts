@@ -3,7 +3,7 @@
 // @responsibility Aplica a cor da marca do revendedor nas telas
 // @see docs/MULTI_TENANCY.md#white-label
 
-export const DEFAULT_COLOR = '#08638F';
+export const DEFAULT_COLOR = '#1C5F3F';
 
 const PRIMARY = /--primary:\s*(#[0-9a-f]{6}|\d{1,3}(?:\.\d+)?\s+\d{1,3}(?:\.\d+)?%\s+\d{1,3}(?:\.\d+)?%)/i;
 
@@ -48,14 +48,14 @@ function luminance(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-const onTop = (hex: string) => (luminance(hex) > 0.25 ? '207 60% 7%' : '0 0% 100%');
+const onTop = (hex: string) => (luminance(hex) > 0.25 ? '150 25% 7%' : '0 0% 100%');
 
 /** Vale para os dois modos: a mesma cor é clareada ou escurecida quando sumiria no fundo. */
 export function applyColor(hex: string | null) {
   document.getElementById('marca')?.remove();
   if (!hex) return;
   const [h, s, l] = hexToHsl(hex);
-  const night: [number, number, number] = [h, s, Math.max(l, 40)];
+  const night: [number, number, number] = [h, s, Math.max(l, 45)];
   const style = document.createElement('style');
   style.id = 'marca';
   style.textContent = `

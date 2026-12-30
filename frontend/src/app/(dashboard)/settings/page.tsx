@@ -62,7 +62,7 @@ function Usage({ label, used, limit }: { label: string; used: number | undefined
     <div>
       <p className="mb-2 flex justify-between text-sm"><span>{label}</span><span className="tabular-nums text-muted-foreground">{used ?? '…'} de {limit}</span></p>
       <meter aria-label={label} min={0} max={limit} value={used ?? 0} className="sr-only" />
-      <div aria-hidden className="h-2 overflow-hidden rounded-full bg-raised">
+      <div aria-hidden className="h-2.5 overflow-hidden bg-raised">
         <div className={used != null && used >= limit ? 'h-full bg-danger' : 'h-full bg-primary'} style={{ width: `${Math.min(100, ((used ?? 0) / limit) * 100)}%` }} />
       </div>
     </div>

@@ -7,7 +7,7 @@ import { forwardRef, useId, useState } from 'react';
 import { cn } from '@/lib/utils/cn';
 
 export const inputClass =
-  'h-10 w-full rounded-md border border-input bg-card dark:bg-background px-3 text-base sm:text-sm placeholder:text-muted-foreground/60 aria-[invalid=true]:border-danger disabled:opacity-60';
+  'h-10 w-full rounded-md border border-input bg-card lg:h-9 px-3 text-base sm:text-sm placeholder:text-muted-foreground/60 aria-[invalid=true]:border-danger disabled:opacity-60';
 
 interface FieldProps {
   label: React.ReactNode;
@@ -66,7 +66,7 @@ export function PasswordField({ label, hint, error, ...props }: FieldProps & Omi
 /** Código de 6 números do aplicativo autenticador. */
 export function CodeField({ value, onChange, ...props }: FieldProps & { value: string; onChange: (value: string) => void; autoFocus?: boolean }) {
   return (
-    <TextField inputMode="numeric" autoComplete="one-time-code" className="font-mono text-lg tracking-[0.4em] sm:text-lg" {...props}
+    <TextField inputMode="numeric" autoComplete="one-time-code" className="tabular-nums text-lg tracking-[0.4em] sm:text-lg" {...props}
       value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} />
   );
 }

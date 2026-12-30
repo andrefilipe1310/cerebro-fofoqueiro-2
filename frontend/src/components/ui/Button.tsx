@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils/cn';
 
 const VARIANTS = {
   primary: 'bg-primary text-primary-foreground hover:bg-primary/85',
-  secondary: 'border border-input bg-card hover:bg-raised',
+  secondary: 'bg-raised text-foreground hover:bg-border',
   ghost: 'text-muted-foreground hover:bg-raised hover:text-foreground',
   danger: 'bg-danger-solid text-white hover:bg-danger-solid/85',
 };
@@ -23,8 +23,8 @@ function look({ variant = 'primary', icon, small }: Look, className?: string) {
   return cn(
     'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors',
     'disabled:pointer-events-none disabled:opacity-50',
-    small ? 'h-8 px-3' : 'h-10 px-4',
-    icon && (small ? 'w-8 px-0' : 'w-10 px-0'),
+    small ? 'h-8 px-3' : 'h-10 px-4 lg:h-9',
+    icon && (small ? 'w-8 px-0' : 'w-10 px-0 lg:w-9 lg:px-0'),
     VARIANTS[variant],
     className
   );

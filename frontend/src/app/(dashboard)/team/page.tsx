@@ -56,17 +56,16 @@ export default function TeamPage() {
       {full && <p className="mb-4 text-sm text-muted-foreground">O plano chegou ao limite de pessoas. Remova alguém para adicionar outra.</p>}
 
       {!team ? <Skeleton rows={3} /> : (
-        <ul className="max-w-5xl divide-y rounded-lg border bg-card">
+        <ul className="registro max-w-5xl">
           {team.map((user) => (
-            <li key={user.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
-              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/15 font-display font-semibold uppercase text-primary-text">{user.email[0]}</span>
+            <li key={user.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
               <div className="min-w-0 flex-1 basis-60">
                 <p className="truncate font-medium">{user.email}{user.id === me?.id && <span className="font-normal text-muted-foreground"> (você)</span>}</p>
                 <p className="text-sm text-muted-foreground">
                   {ROLES[user.role].can}
                 </p>
               </div>
-              <span className={cn('flex items-center gap-1.5 text-sm', user.totp_enabled ? 'text-success' : 'text-muted-foreground')}>
+              <span className={cn('flex items-center gap-1.5 text-sm', user.totp_enabled ? 'text-foreground' : 'text-muted-foreground')}>
                 {user.totp_enabled ? <ShieldCheck aria-hidden className="h-4 w-4" /> : <ShieldOff aria-hidden className="h-4 w-4" />} {user.totp_enabled ? 'Duas etapas' : 'Só senha'}
               </span>
               {user.id !== me?.id ? (
@@ -75,7 +74,7 @@ export default function TeamPage() {
                     onChange={(e) => changeRole.mutate({ user, role: e.target.value as UserRole })}>{roleOptions}</select>
                   <Button variant="ghost" icon aria-label={`Remover ${user.email}`} onClick={() => setRemoving(user)}><Trash2 aria-hidden className="h-4 w-4" /></Button>
                 </div>
-              ) : <span className="w-[13.5rem] px-3 text-sm font-medium">{ROLES[user.role].label}</span>}
+              ) : <span className="text-sm font-medium sm:w-[13.5rem] sm:px-3">{ROLES[user.role].label}</span>}
             </li>
           ))}
         </ul>

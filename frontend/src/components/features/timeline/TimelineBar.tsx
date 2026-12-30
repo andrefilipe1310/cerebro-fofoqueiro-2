@@ -84,15 +84,15 @@ export function TimelineBar({ day, segments, position, hours, onSeek }: Timeline
       >
         <DayStrip from={new Date(from)} to={new Date(to)} segments={segments} className="h-12" />
         {position != null && position >= from && position <= to && (
-          <span aria-hidden className="absolute -inset-y-1.5 w-0.5 -translate-x-1/2 rounded bg-foreground ring-2 ring-background" style={{ left: `${percent(position)}%` }} />
+          <span aria-hidden className="absolute -inset-y-1.5 w-0.5 -translate-x-1/2 bg-foreground ring-2 ring-stage" style={{ left: `${percent(position)}%` }} />
         )}
         {hover != null && (
           <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-foreground/60" style={{ left: `${percent(hover)}%` }}>
-            <span className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded bg-raised px-2 py-1 font-mono text-xs ring-1 ring-input">{formatTime(new Date(hover))}</span>
+            <span className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded bg-raised px-2 py-1 tabular-nums text-xs ring-1 ring-input">{formatTime(new Date(hover))}</span>
           </span>
         )}
       </div>
-      <div aria-hidden className="relative mt-2 h-4 font-mono text-xs text-muted-foreground">
+      <div aria-hidden className="relative mt-2 h-4 tabular-nums text-xs text-muted-foreground">
         {marks.map((mark) => <span key={mark} className="absolute -translate-x-1/2" style={{ left: `${percent(mark)}%` }}>{formatHour(new Date(mark))}</span>)}
       </div>
     </div>

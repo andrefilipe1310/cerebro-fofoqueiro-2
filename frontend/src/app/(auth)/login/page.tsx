@@ -18,7 +18,7 @@ const REASONS: Record<string, string> = {
 /** Fora do formulário: ler o endereço suspende a renderização, e a tela de login precisa vir pronta do servidor. */
 function Reason() {
   const text = REASONS[useSearchParams().get('motivo') ?? ''];
-  return text ? <p role="status" className="mb-6 rounded-md border bg-card px-4 py-3 text-sm">{text}</p> : null;
+  return text ? <p role="status" className="mb-6 border-l-4 border-warning py-1 pl-3 text-sm">{text}</p> : null;
 }
 
 export default function LoginPage() {

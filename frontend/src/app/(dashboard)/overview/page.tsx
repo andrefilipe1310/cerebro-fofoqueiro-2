@@ -19,7 +19,7 @@ import type { Camera } from '@/types';
 
 const WORST_FIRST = { OFFLINE: 0, UNKNOWN: 1, ONLINE: 2 };
 const DAY_SECONDS = 24 * 60 * 60;
-const COLUMNS = 'md:grid-cols-[17rem_minmax(0,1fr)_6rem]';
+const COLUMNS = 'md:grid-cols-[15rem_minmax(0,1fr)_4.5rem]';
 
 function headline(cameras: Camera[]): string {
   const offline = cameras.filter((c) => c.status === 'OFFLINE').length;
@@ -45,46 +45,35 @@ export default function OverviewPage() {
   const sorted = [...cameras].sort((a, b) => WORST_FIRST[a.status] - WORST_FIRST[b.status] || byName(a, b));
   const hours = coverage ? [0, 6, 12, 18, 24].map((h) => new Date(coverage.from.getTime() + h * 3_600_000)) : [];
   const recorded = coverage && cameras.reduce((sum, c) => sum + (coverage.byCamera.get(c.id)?.recorded_seconds ?? 0), 0);
-  const facts = [
-    { label: 'No ar agora', value: `${cameras.filter((c) => c.status === 'ONLINE').length} de ${cameras.length}` },
-    { label: 'Alertas pendentes', value: String(alerts?.totalElements ?? (noAlerts ? 'Sem resposta' : '…')) },
-    { label: 'Gravado em 24 horas, somando todas', value: recorded === undefined ? (noCoverage ? 'Sem resposta' : '…') : formatDuration(recorded) },
-    { label: 'Tempo de guarda', value: org.retention_days === 1 ? '1 dia' : `${org.retention_days} dias` },
-  ];
+  const keep = org.retention_days === 1 ? '1 dia' : `${org.retention_days} dias`;
 
   return (
     <>
-      <PageHeader title={headline(cameras)} />
+      <PageHeader
+        title={headline(cameras)}
+        description={`${recorded === undefined ? '' : `As câmeras somam ${formatDuration(recorded)} de gravação nas últimas 24 horas. `}Cada gravação fica guardada por ${keep}.`}
+      />
 
-      <dl className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border xl:grid-cols-4">
-        {facts.map(({ label, value }) => (
-          <div key={label} className="flex flex-col-reverse justify-end bg-card px-4 py-3">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="font-display text-2xl font-semibold tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_23rem]">
+      <div className="grid gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="gravacao" className="min-w-0">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="gravacao" className="font-display text-lg font-semibold">Gravação nas últimas 24 horas</h2>
             <p className="flex items-center gap-4 text-sm text-muted-foreground">
-              <span className="flex items-center gap-2"><span aria-hidden className="h-3 w-3 rounded-sm bg-primary" />Gravado</span>
-              <span className="flex items-center gap-2"><span aria-hidden className="bg-gap h-3 w-3 rounded-sm border" />Sem gravação</span>
+              <span className="flex items-center gap-2"><span aria-hidden className="h-3 w-3 bg-primary" />Gravado</span>
+              <span className="flex items-center gap-2"><span aria-hidden className="h-3 w-3 bg-raised" />Sem gravação</span>
             </p>
           </div>
           {noCoverage && <p role="alert" className="mb-3 text-sm text-danger">O servidor de gravações não respondeu. As faixas voltam sozinhas quando ele responder.</p>}
-          <div className="rounded-lg border bg-card">
-            <div aria-hidden className={cn('hidden gap-x-5 border-b px-4 py-2 font-mono text-xs text-muted-foreground md:grid', COLUMNS)}>
+          <div>
+            <div aria-hidden className={cn('hidden gap-x-5 pb-1.5 text-xs tabular-nums text-muted-foreground md:grid', COLUMNS)}>
               <span className="col-start-2 flex justify-between">{hours.map((hour, i) => <span key={hour.getTime()}>{i === 4 ? 'agora' : formatHour(hour)}</span>)}</span>
             </div>
-            <ul className="divide-y">
+            <ul className="registro">
               {sorted.map((camera) => {
                 const timeline = coverage?.byCamera.get(camera.id);
                 return (
                   <li key={camera.id}>
-                    <Link href={`/recordings?camera=${camera.id}`} className={cn('grid gap-x-5 gap-y-2 px-4 py-2.5 hover:bg-raised/60 focus-visible:ring-inset focus-visible:ring-offset-0 md:items-center', COLUMNS)}>
+                    <Link href={`/recordings?camera=${camera.id}`} className={cn('grid gap-x-5 gap-y-2 py-2 hover:bg-card focus-visible:ring-offset-0 md:items-center', COLUMNS)}>
                       <span className="flex min-w-0 items-center gap-3">
                         <Thumb camera={camera} className="w-[4.5rem]" />
                         <span className="min-w-0 text-sm">
@@ -94,8 +83,8 @@ export default function OverviewPage() {
                           </span>
                         </span>
                       </span>
-                      {coverage && timeline ? <DayStrip from={coverage.from} to={coverage.to} segments={timeline.segments} /> : <span className="h-6 rounded-sm bg-raised" />}
-                      <span className="text-sm tabular-nums text-muted-foreground md:text-right">
+                      {coverage && timeline ? <DayStrip from={coverage.from} to={coverage.to} segments={timeline.segments} className="h-8" /> : <span className="h-8 bg-raised" />}
+                      <span className="text-sm tabular-nums md:text-right">
                         {!camera.recording_enabled ? 'Desligada' : timeline && `${Math.round((timeline.recorded_seconds / DAY_SECONDS) * 100)}%`}
                       </span>
                     </Link>
@@ -109,11 +98,11 @@ export default function OverviewPage() {
         <section aria-labelledby="pendentes">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 id="pendentes" className="font-display text-lg font-semibold">Alertas pendentes</h2>
-            {!!alerts?.totalElements && <Link href="/alerts" className="rounded text-sm text-primary-text underline-offset-4 hover:underline">Ver todos</Link>}
+            {!!alerts?.totalElements && <Link href="/alerts" className="rounded text-sm underline decoration-input underline-offset-4 hover:decoration-foreground">Ver todos</Link>}
           </div>
           {alerts?.content.length
-            ? <ul className="divide-y rounded-lg border bg-card">{alerts.content.map((alert) => <AlertRow key={alert.id} alert={alert} compact />)}</ul>
-            : <p className="rounded-lg border bg-card px-4 py-6 text-sm text-muted-foreground">{alerts ? 'Nenhum alerta pendente.' : noAlerts ? 'O servidor não respondeu. Os alertas voltam sozinhos quando ele responder.' : 'Carregando…'}</p>}
+            ? <ul className="registro">{alerts.content.map((alert) => <AlertRow key={alert.id} alert={alert} compact />)}</ul>
+            : <p className="border-t-2 border-t-foreground pt-3 text-sm text-muted-foreground">{alerts ? 'Nenhum alerta pendente.' : noAlerts ? 'O servidor não respondeu. Os alertas voltam sozinhos quando ele responder.' : 'Carregando…'}</p>}
         </section>
       </div>
     </>

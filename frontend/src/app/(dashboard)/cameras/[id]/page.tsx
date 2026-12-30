@@ -42,14 +42,14 @@ export default function CameraPage() {
         <ButtonLink href="/cameras" variant="ghost"><ArrowLeft aria-hidden className="h-4 w-4" /> Câmeras</ButtonLink>
         <CameraActions camera={camera} onDeleted={() => router.replace('/cameras')} />
       </PageHeader>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="dark min-w-0 lg:flex lg:flex-1 lg:bg-stage lg:p-3">
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row lg:gap-6 lg:px-4 lg:pb-7">
+        <div className="dark min-w-0 lg:flex lg:flex-1">
           <LivePlayer camera={camera} lastSeenAt={health?.last_seen_at} className="aspect-video lg:aspect-auto lg:flex-1" />
         </div>
-        <aside aria-label="Detalhes" className="shrink-0 pt-6 lg:w-80 lg:overflow-y-auto lg:border-l lg:bg-card lg:p-5">
-          <dl className="space-y-4">
+        <aside aria-label="Detalhes" className="shrink-0 pt-6 lg:w-72 lg:overflow-y-auto lg:pt-0">
+          <dl className="registro">
             {details.map(({ label, value }) => (
-              <div key={label} className="flex items-baseline justify-between gap-4 text-sm">
+              <div key={label} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
                 <dt className="text-muted-foreground">{label}</dt>
                 <dd className="text-right font-medium">{value}</dd>
               </div>
@@ -58,7 +58,7 @@ export default function CameraPage() {
           {coverage && timeline && (
             <Link href={`/recordings?camera=${id}`} aria-label="Ver gravações das últimas 24 horas" className="mt-6 block rounded">
               <DayStrip from={coverage.from} to={coverage.to} segments={timeline.segments} className="h-10" />
-              <span aria-hidden className="mt-1.5 flex justify-between font-mono text-xs text-muted-foreground"><span>{formatHour(coverage.from)}</span><span>agora</span></span>
+              <span aria-hidden className="mt-1.5 flex justify-between tabular-nums text-xs text-muted-foreground"><span>{formatHour(coverage.from)}</span><span>agora</span></span>
             </Link>
           )}
           <ButtonLink href={`/recordings?camera=${id}`} variant="secondary" className="mt-5 w-full"><History aria-hidden className="h-4 w-4" /> Ver gravações</ButtonLink>

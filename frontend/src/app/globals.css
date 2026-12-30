@@ -8,51 +8,64 @@
 @tailwind utilities;
 
 @layer base {
-  /* Modo claro. O azul é só para ação e gravação; verde, âmbar e vermelho são só estado da câmera */
+  /*
+   * Cinza neutro, sem puxar para nenhuma cor: quem deve ter cor na tela é a câmera.
+   * Verde é o que funciona (no ar, gravado, ação); amarelo e vermelho só aparecem quando algo foge disso.
+   */
   :root, .light {
     color-scheme: light;
-    --background: 204 24% 94%;
-    --card: 0 0% 100%;
-    --raised: 204 24% 91%;
-    --border: 204 16% 83%;
-    --input: 204 11% 55%;
-    --foreground: 206 42% 11%;
-    --muted-foreground: 206 15% 36%;
+    --background: 90 4% 91%;
+    --card: 90 10% 98%;
+    --raised: 90 3% 83%;
+    --border: 90 3% 75%;
+    --input: 100 4% 46%;
+    --foreground: 140 7% 10%;
+    --muted-foreground: 120 4% 31%;
 
-    --primary: 201 90% 31%;
+    --primary: 152 55% 24%;
     --primary-foreground: 0 0% 100%;
-    --primary-text: 201 92% 29%;
+    --primary-text: 152 62% 21%;
 
-    --success: 158 86% 23%;
-    --warning: 30 96% 33%;
-    --danger: 2 70% 44%;
-    --danger-solid: 2 68% 44%;
+    --success: 152 62% 24%;
+    --warning: 36 100% 26%;
+    --danger: 4 78% 40%;
+    --danger-solid: 4 72% 42%;
 
-    /* Fundo do vídeo, igual nos dois modos: claro em volta da imagem esconde o que há nas cenas escuras */
-    --stage: 207 36% 5%;
-
-    --radius: 0.5rem;
+    --radius: 3px;
   }
 
-  /* Modo noturno. A mesma classe deixa escuro só um pedaço da tela, como a área do vídeo no modo claro */
+  /* A mesma classe deixa escuro só um pedaço da tela, como o topo e a área do vídeo no modo claro */
   .dark {
     color-scheme: dark;
-    --background: 207 33% 7%;
-    --card: 207 28% 10.5%;
-    --raised: 207 23% 16%;
-    --border: 207 19% 20%;
-    --input: 206 13% 40%;
-    --foreground: 200 22% 93%;
-    --muted-foreground: 204 13% 68%;
+    --background: 140 2% 13%;
+    --card: 140 2% 17%;
+    --raised: 140 2% 23%;
+    --border: 140 2% 28%;
+    --input: 140 3% 46%;
+    --foreground: 100 8% 92%;
+    --muted-foreground: 110 4% 69%;
 
-    --primary: 196 88% 50%;
-    --primary-foreground: 207 60% 7%;
-    --primary-text: 195 84% 63%;
+    --primary: 148 34% 56%;
+    --primary-foreground: 150 25% 7%;
+    --primary-text: 148 40% 64%;
 
-    --success: 156 58% 52%;
-    --warning: 40 92% 60%;
-    --danger: 3 88% 71%;
-    --danger-solid: 2 66% 46%;
+    --success: 148 42% 60%;
+    --warning: 42 86% 62%;
+    --danger: 5 88% 72%;
+    --danger-solid: 4 66% 46%;
+  }
+
+  :root {
+    /* Iguais nos dois modos: claro em volta da imagem esconde o que há nas cenas escuras */
+    --bar: 150 3% 8%;
+    --stage: 150 3% 5%;
+    /* Cor da página para a aba atual, que fica dentro do topo escuro e emenda com o que está embaixo */
+    --page: 90 4% 91%;
+    --page-ink: 140 7% 10%;
+  }
+  html.dark {
+    --page: 140 2% 13%;
+    --page-ink: 100 8% 92%;
   }
 
   html {
@@ -68,7 +81,7 @@
     text-wrap: balance;
   }
   button, a, input, select, summary, [tabindex] {
-    @apply outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background;
     touch-action: manipulation;
   }
   select option {
@@ -78,19 +91,14 @@
 }
 
 @layer utilities {
-  /* Trecho sem gravação */
-  .bg-gap {
-    background-image: repeating-linear-gradient(-45deg, hsl(var(--input) / 0.55) 0 1px, transparent 1px 5px);
+  /* Um pouco mais larga: separa título de texto sem trazer outra família */
+  .font-display {
+    font-stretch: 114%;
+    letter-spacing: -0.01em;
   }
-  /* Janela de vídeo vazia: cantos de enquadramento, como no visor de uma câmera */
-  .viewfinder {
-    --c: hsl(var(--foreground) / 0.35);
-    background:
-      linear-gradient(var(--c) 0 0) 0 0 / 14px 1px, linear-gradient(var(--c) 0 0) 0 0 / 1px 14px,
-      linear-gradient(var(--c) 0 0) 100% 0 / 14px 1px, linear-gradient(var(--c) 0 0) 100% 0 / 1px 14px,
-      linear-gradient(var(--c) 0 0) 0 100% / 14px 1px, linear-gradient(var(--c) 0 0) 0 100% / 1px 14px,
-      linear-gradient(var(--c) 0 0) 100% 100% / 14px 1px, linear-gradient(var(--c) 0 0) 100% 100% / 1px 14px;
-    background-repeat: no-repeat;
+  /* Lista como folha de ocorrências: um traço forte em cima e linhas finas, sem caixa em volta */
+  .registro {
+    @apply divide-y border-b border-t-2 border-t-foreground;
   }
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);

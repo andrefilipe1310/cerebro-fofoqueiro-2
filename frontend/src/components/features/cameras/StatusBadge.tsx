@@ -11,14 +11,14 @@ export const STATUS: Record<CameraStatus, { label: string; dot: string; text: st
 };
 
 export function StatusDot({ status, className }: { status: CameraStatus; className?: string }) {
-  return <span role="img" aria-label={STATUS[status].label} className={cn('h-2 w-2 shrink-0 rounded-full', STATUS[status].dot, className)} />;
+  return <span role="img" aria-label={STATUS[status].label} className={cn('h-2 w-2 shrink-0 rounded-[1px]', STATUS[status].dot, className)} />;
 }
 
 export function StatusBadge({ status }: { status: CameraStatus }) {
   const { label, dot, text } = STATUS[status];
   return (
     <span className={cn('inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium', text)}>
-      <span aria-hidden className={cn('h-2 w-2 rounded-full', dot)} /> {label}
+      <span aria-hidden className={cn('h-2 w-2 rounded-[1px]', dot)} /> {label}
     </span>
   );
 }

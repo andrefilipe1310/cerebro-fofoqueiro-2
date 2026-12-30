@@ -16,8 +16,7 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
-        display: ['var(--font-display)', 'var(--font-sans)', 'sans-serif'],
-        mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
+        display: ['var(--font-sans)', 'system-ui', 'sans-serif'],
       },
       colors: {
         background: 'hsl(var(--background) / <alpha-value>)',
@@ -32,6 +31,8 @@ const config: Config = {
           foreground: 'hsl(var(--primary-foreground) / <alpha-value>)',
           text: 'hsl(var(--primary-text) / <alpha-value>)',
         },
+        bar: 'hsl(var(--bar) / <alpha-value>)',
+        page: { DEFAULT: 'hsl(var(--page))', ink: 'hsl(var(--page-ink))' },
         stage: 'hsl(var(--stage) / <alpha-value>)',
         success: 'hsl(var(--success) / <alpha-value>)',
         warning: 'hsl(var(--warning) / <alpha-value>)',
@@ -42,8 +43,8 @@ const config: Config = {
       },
       borderRadius: {
         lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
+        md: 'var(--radius)',
+        sm: 'calc(var(--radius) - 1px)',
       },
     },
   },

@@ -28,7 +28,7 @@ function popup(camera: Pick<Camera, 'name' | 'status'>, open: () => void): HTMLE
   status.textContent = STATUS[camera.status].label;
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'mt-2 rounded text-sm font-medium text-primary-text underline underline-offset-4';
+  button.className = 'mt-2 rounded text-sm font-medium underline underline-offset-4';
   button.textContent = 'Abrir ao vivo';
   button.onclick = open;
   root.append(name, status, button);
@@ -99,10 +99,10 @@ export default function MapPage() {
 
   return (
     <FullPage>
-      <PageHeader title="Mapa" slim />
+      <PageHeader title="Mapa" slim titleInTab />
       {isError && !cameras && <LoadError what="as câmeras" onRetry={refetch} />}
-      <div className="flex min-h-0 flex-1">
-        <div ref={containerRef} className="h-[calc(100dvh-13rem)] min-w-0 flex-1 overflow-hidden rounded-lg border lg:h-auto lg:rounded-none lg:border-0" />
+      <div className="flex min-h-0 flex-1 gap-4 lg:px-4 lg:pb-7">
+        <div ref={containerRef} className="h-[calc(100dvh-13rem)] min-w-0 flex-1 overflow-hidden lg:h-auto" />
         <CameraPanel cameras={cameras ?? []} selected={selected} onSelect={show} className="hidden lg:flex" />
       </div>
     </FullPage>

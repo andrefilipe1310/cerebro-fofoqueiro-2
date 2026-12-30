@@ -71,7 +71,7 @@ export function BrandSettings({ org }: { org: Org }) {
           {['light', 'dark'].map((mode) => (
             <span key={mode} className={cn('flex h-16 w-40 items-center justify-center rounded-md border bg-card px-3 text-foreground', mode)}><Brand name={name} logoUrl={logo || null} className={logo ? 'object-center' : 'text-base'} /></span>
           ))}
-          <label className="inline-flex h-10 cursor-pointer items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-raised has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+          <label className="inline-flex h-10 cursor-pointer items-center rounded-md bg-raised px-4 text-sm font-medium hover:bg-border has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-foreground lg:h-9">
             Escolher imagem
             <input type="file" accept="image/*" className="sr-only" onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
@@ -84,7 +84,7 @@ export function BrandSettings({ org }: { org: Org }) {
         <label htmlFor="brand-color" className="mb-1.5 block text-sm font-medium">Cor principal</label>
         <div className="flex items-center gap-3">
           <input id="brand-color" type="color" value={color} onChange={(e) => setColor(e.target.value.toUpperCase())} className="h-10 w-16 cursor-pointer rounded-md border border-input bg-card p-1" />
-          <code className="font-mono text-sm">{color}</code>
+          <code className="font-sans text-sm tabular-nums">{color}</code>
           {color !== DEFAULT_COLOR && <Button variant="ghost" onClick={() => setColor(DEFAULT_COLOR)}>Voltar ao padrão</Button>}
         </div>
       </div>

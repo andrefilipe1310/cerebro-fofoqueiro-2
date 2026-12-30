@@ -3,7 +3,6 @@
 // @owner frontend
 // @responsibility Uma linha de alerta, com atalho para a câmera e o botão de reconhecer
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useAcknowledge } from '@/lib/hooks/useAlerts';
 import { cn } from '@/lib/utils/cn';
@@ -24,21 +23,20 @@ export function AlertRow({ alert, compact }: { alert: Alert; compact?: boolean }
   const { one } = useAcknowledge();
   const { canOperate } = usePermissions();
   const pending = alert.status === 'TRIGGERED';
-  const Icon = alert.severity === 'INFO' ? CheckCircle2 : AlertTriangle;
   const note = outcome(alert);
 
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
-      <Icon aria-hidden className={cn('mt-0.5 h-4 w-4 shrink-0', pending ? 'text-danger' : alert.severity === 'INFO' ? 'text-success' : 'text-muted-foreground')} />
-      <div className="min-w-0 flex-1 text-sm">
-        <p className="break-words font-medium">{alert.message}</p>
+    <li className="flex items-start gap-x-4 py-3 text-sm">
+      {!compact && <time dateTime={alert.triggered_at} title={formatDateTime(alert.triggered_at)} className="w-16 shrink-0 font-semibold tabular-nums">{formatTime(new Date(alert.triggered_at))}</time>}
+      <div className="min-w-0 flex-1">
+        <p className={cn('break-words', pending && 'font-semibold')}>
+          {pending && <span aria-hidden className="mr-2 inline-block h-2 w-2 rounded-[1px] bg-danger" />}{alert.message}
+        </p>
         <p className="mt-0.5 text-muted-foreground">
-          <time dateTime={alert.triggered_at} title={formatDateTime(alert.triggered_at)}>
-            {compact ? formatRelative(alert.triggered_at) : <span className="font-mono">{formatTime(new Date(alert.triggered_at))}</span>}
-          </time>
-          {note && <> · {note}</>}
+          {compact && <time dateTime={alert.triggered_at} title={formatDateTime(alert.triggered_at)}>{formatRelative(alert.triggered_at)}</time>}
+          {note && <span className="mr-3">{note}</span>}
           {alert.type === 'CAMERA_OFFLINE' && (
-            <> · <Link href={`/recordings?camera=${alert.camera_id}&at=${Date.parse(alert.triggered_at) - 60_000}`} className="text-primary-text underline underline-offset-4">Ver gravação de antes</Link></>
+            <Link href={`/recordings?camera=${alert.camera_id}&at=${Date.parse(alert.triggered_at) - 60_000}`} className={cn('text-foreground underline decoration-input underline-offset-4 hover:decoration-foreground', compact && 'ml-3')}>Ver gravação</Link>
           )}
         </p>
       </div>

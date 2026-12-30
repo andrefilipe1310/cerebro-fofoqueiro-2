@@ -103,7 +103,7 @@ export default function LivePage() {
 
   return (
     <FullPage>
-      <PageHeader title="Ao vivo" slim>
+      <PageHeader title="Ao vivo" slim titleInTab>
         {locations.length > 1 && (
           <select aria-label="Local" value={location} onChange={(e) => setParams({ location: e.target.value, page: null })} className={cn(inputClass, 'w-auto')}>
             <option value="">Todos os locais</option>
@@ -119,15 +119,15 @@ export default function LivePage() {
             setParams({ size: value, page: null, focus: null });
           }}
         />
-        <Button variant="secondary" icon className="hidden lg:inline-flex" onClick={() => toggleFullscreen(wallRef.current)} aria-label="Tela cheia" title="Tela cheia"><Maximize aria-hidden className="h-4 w-4" /></Button>
+        <Button variant="secondary" icon className="hidden lg:ml-auto lg:inline-flex" onClick={() => toggleFullscreen(wallRef.current)} aria-label="Tela cheia" title="Tela cheia"><Maximize aria-hidden className="h-4 w-4" /></Button>
         <Button variant="secondary" icon className="hidden lg:inline-flex" aria-pressed={panelOpen} onClick={togglePanel} aria-label={panelOpen ? 'Esconder lista de câmeras' : 'Mostrar lista de câmeras'} title={panelOpen ? 'Esconder lista' : 'Mostrar lista'}><PanelIcon aria-hidden className="h-4 w-4" /></Button>
       </PageHeader>
 
-      <div className="flex min-h-0 flex-1">
-        <div ref={wallRef} className="dark flex min-w-0 flex-1 flex-col rounded-lg text-foreground lg:rounded-none lg:bg-stage lg:p-2 [&:fullscreen]:overflow-y-auto [&:fullscreen]:bg-stage [&:fullscreen]:p-2">
+      <div className="flex min-h-0 flex-1 gap-4 lg:px-4 lg:pb-7">
+        <div ref={wallRef} className="dark flex min-w-0 flex-1 flex-col text-foreground lg:bg-stage [&:fullscreen]:overflow-y-auto [&:fullscreen]:bg-stage [&:fullscreen]:p-2">
           {!matching.length ? <p className="m-auto p-8 text-sm text-muted-foreground">Nenhuma câmera neste local.</p> : (
             <div
-              className="grid min-h-0 flex-1 gap-2 lg:gap-1.5 lg:[grid-template-columns:repeat(var(--colunas),minmax(0,1fr))] lg:[grid-template-rows:repeat(var(--linhas),minmax(0,1fr))]"
+              className="grid min-h-0 flex-1 gap-2 lg:gap-0.5 lg:bg-border lg:[grid-template-columns:repeat(var(--colunas),minmax(0,1fr))] lg:[grid-template-rows:repeat(var(--linhas),minmax(0,1fr))]"
               style={{ '--colunas': columns, '--linhas': rows } as React.CSSProperties}
             >
               {/* A ampliada só muda de tamanho e de lugar pelo CSS: tirá-la da lista derrubaria o vídeo */}
@@ -144,10 +144,11 @@ export default function LivePage() {
                   />
                 );
               })}
+              {!focused && Array.from({ length: columns * rows - tiles.length }, (_, i) => <div key={i} className="hidden bg-stage lg:block" />)}
             </div>
           )}
           {pages > 1 && (
-            <nav aria-label="Páginas de câmeras" className="flex shrink-0 items-center justify-center gap-2 pt-2 text-sm">
+            <nav aria-label="Páginas de câmeras" className="flex shrink-0 items-center justify-center gap-2 py-1.5 text-sm">
               <Button variant="ghost" icon small onClick={() => goTo(page - 1)} aria-label="Câmeras anteriores"><ChevronLeft aria-hidden className="h-4 w-4" /></Button>
               <span className="tabular-nums text-muted-foreground">Tela {page + 1} de {pages}</span>
               <Button variant="ghost" icon small onClick={() => goTo(page + 1)} aria-label="Próximas câmeras"><ChevronRight aria-hidden className="h-4 w-4" /></Button>

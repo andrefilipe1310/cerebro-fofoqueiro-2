@@ -26,7 +26,7 @@ interface LivePlayerProps {
 }
 
 const REMEMBER_EVERY = 5_000;
-const control = 'flex h-9 w-9 items-center justify-center rounded-md bg-black/60 text-white hover:bg-black/85 focus-visible:ring-offset-0';
+const control = 'flex h-9 w-9 items-center justify-center bg-black/75 text-white hover:bg-white hover:text-black focus-visible:ring-inset focus-visible:ring-offset-0';
 
 export function LivePlayer({ camera, lastSeenAt, onSelect, selected, className }: LivePlayerProps) {
   const frameRef = useRef<HTMLDivElement>(null);
@@ -54,7 +54,7 @@ export function LivePlayer({ camera, lastSeenAt, onSelect, selected, className }
   };
 
   return (
-    <div ref={frameRef} className={cn('dark group relative overflow-hidden rounded-md bg-stage text-foreground', className)}>
+    <div ref={frameRef} className={cn('dark group relative overflow-hidden bg-stage text-foreground', className)}>
       <video
         ref={videoRef}
         muted
@@ -66,11 +66,11 @@ export function LivePlayer({ camera, lastSeenAt, onSelect, selected, className }
 
       {!playing && (
         <>
-          {lastFrame
+          {lastFrame && (
             // eslint-disable-next-line @next/next/no-img-element -- imagem gerada no próprio navegador
-            ? <img src={lastFrame.url} alt="" className="absolute inset-0 h-full w-full object-contain opacity-40 grayscale" />
-            : <div aria-hidden className="viewfinder absolute inset-3" />}
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 overflow-hidden px-4 pb-6 text-center text-sm text-foreground/80">
+            <img src={lastFrame.url} alt="" className="absolute inset-0 h-full w-full object-contain opacity-40 grayscale" />
+          )}
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 overflow-hidden px-4 text-center text-sm text-foreground/80">
             {offline || state.status === 'error' ? (
               <>
                 <VideoOff aria-hidden className="h-6 w-6 text-danger" />
@@ -84,7 +84,7 @@ export function LivePlayer({ camera, lastSeenAt, onSelect, selected, className }
                 <p role="status">Conectando…</p>
               </>
             )}
-            {lastFrame && <p className="rounded bg-black/60 px-2 py-0.5">Imagem parada, das <time className="font-mono">{formatTime(new Date(lastFrame.at))}</time></p>}
+            {lastFrame && <p className="bg-black/60 px-2 py-0.5">Imagem parada, das <time className="tabular-nums">{formatTime(new Date(lastFrame.at))}</time></p>}
             {state.status === 'error' && (
               <button type="button" onClick={() => setAttempt((n) => n + 1)} className="relative z-10 rounded px-2 py-1 font-medium text-foreground underline underline-offset-4">
                 Tentar agora
@@ -95,18 +95,18 @@ export function LivePlayer({ camera, lastSeenAt, onSelect, selected, className }
       )}
 
       {onSelect && (
-        <button type="button" onClick={onSelect} aria-label={selected ? `Voltar ${camera.name} ao tamanho normal` : `Ampliar ${camera.name}`} className="absolute inset-0 rounded-md focus-visible:ring-inset focus-visible:ring-offset-0" />
+        <button type="button" onClick={onSelect} aria-label={selected ? `Voltar ${camera.name} ao tamanho normal` : `Ampliar ${camera.name}`} className="absolute inset-0 focus-visible:ring-inset focus-visible:ring-offset-0" />
       )}
-      {/* Contorno por cima do vídeo: vermelho só quando não há imagem */}
-      <span aria-hidden className={cn('pointer-events-none absolute inset-0 rounded-md ring-1 ring-inset', !playing && (offline || state.status === 'error') ? 'ring-danger/70' : selected ? 'ring-primary' : 'ring-white/10')} />
+      {/* Contorno por cima do vídeo: branco na ampliada, vermelho quando não há imagem */}
+      <span aria-hidden className={cn('pointer-events-none absolute inset-0 ring-inset', selected ? 'ring-2 ring-white' : !playing && (offline || state.status === 'error') && 'ring-2 ring-danger-solid')} />
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/85 to-transparent px-3 pb-2 pt-7 text-sm text-white">
+      <div className="pointer-events-none absolute left-0 top-0 flex max-w-full items-center gap-2 bg-black/75 px-2.5 py-1.5 text-sm leading-tight text-white">
         <StatusDot status={playing ? 'ONLINE' : offline ? 'OFFLINE' : 'UNKNOWN'} />
         <span className="truncate font-medium">{camera.name}</span>
-        {playing && state.mode === 'hls' && <span className="ml-auto shrink-0 text-xs text-white/75">atraso de alguns segundos</span>}
+        {playing && state.mode === 'hls' && <span className="shrink-0 text-xs text-white/75">atraso de alguns segundos</span>}
       </div>
 
-      <div className="absolute right-2 top-2 flex gap-1.5 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
+      <div className="absolute bottom-0 right-0 flex transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
         {onSelect && <Link href={`/cameras/${camera.id}`} aria-label={`Abrir ${camera.name}`} title="Abrir câmera" className={control}><SquareArrowOutUpRight aria-hidden className="h-4 w-4" /></Link>}
         <Link href={`/recordings?camera=${camera.id}`} aria-label={`Gravações de ${camera.name}`} title="Gravações" className={cn(control, onWall)}><History aria-hidden className="h-4 w-4" /></Link>
         {playing && (

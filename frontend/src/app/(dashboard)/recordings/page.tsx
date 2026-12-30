@@ -51,19 +51,19 @@ export default function RecordingsPage() {
 
   return (
     <FullPage>
-      <PageHeader title="Gravações" slim>
+      <PageHeader title="Gravações" slim titleInTab>
         <select aria-label="Câmera" value={camera.id} onChange={(e) => watch(e.target.value)} className={cn(inputClass, 'w-full sm:w-64 lg:hidden')}>
           {sorted.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <p className="mr-2 hidden text-sm text-muted-foreground first-letter:uppercase xl:block">{formatDay(dayBounds(date)[0])}</p>
         <div className="flex items-center gap-1">
           <Button variant="secondary" icon aria-label="Dia anterior" onClick={() => moveDay(-1)}><ChevronLeft aria-hidden className="h-4 w-4" /></Button>
           <input type="date" aria-label="Dia" value={date} max={today} onChange={(e) => e.target.value && setParams({ date: e.target.value, at: null })} className={cn(inputClass, 'w-40')} />
           <Button variant="secondary" icon aria-label="Próximo dia" disabled={date >= today} onClick={() => moveDay(1)}><ChevronRight aria-hidden className="h-4 w-4" /></Button>
           {date !== today && <Button variant="ghost" onClick={() => setParams({ date: null, at: null })}>Hoje</Button>}
         </div>
+        <p className="ml-2 hidden font-semibold first-letter:uppercase lg:block">{formatDay(dayBounds(date)[0])}</p>
       </PageHeader>
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 gap-4 lg:px-4 lg:pb-7">
         <DayPlayer key={`${camera.id} ${date}`} camera={camera} date={date} initial={at} />
         <CameraPanel cameras={cameras} selected={camera.id} onSelect={(c) => watch(c.id)} className="hidden lg:flex" />
       </div>
@@ -96,19 +96,19 @@ function DayPlayer({ camera, date, initial }: { camera: Camera; date: string; in
     seek(initial);
   }, [initial, segments, seek]);
 
-  if (isError && !data) return <div className="flex-1 lg:p-6"><LoadError what="as gravações" onRetry={refetch} /></div>;
+  if (isError && !data) return <div className="flex-1"><LoadError what="as gravações" onRetry={refetch} /></div>;
 
   const empty = data && !segments.length;
   const active = position != null;
   const busy = status === 'loading';
 
   return (
-    <div className="dark flex min-w-0 flex-1 flex-col rounded-lg bg-stage p-3 text-foreground lg:rounded-none lg:p-4">
-      <div ref={frameRef} className="relative aspect-video overflow-hidden rounded-md bg-black lg:aspect-auto lg:min-h-0 lg:flex-1">
+    <div className="dark flex min-w-0 flex-1 flex-col bg-bar text-foreground">
+      <div ref={frameRef} className="relative aspect-video overflow-hidden bg-stage lg:aspect-auto lg:min-h-0 lg:flex-1">
         <video ref={videoRef} muted playsInline crossOrigin="anonymous" aria-label={`Gravação de ${camera.name}`} className={cn('absolute inset-0 h-full w-full object-contain', !active && 'invisible')} onClick={toggle} />
         {/* crossOrigin acima: sem ele o navegador proíbe salvar a foto, porque o vídeo vem de outro endereço */}
-        <span className="absolute left-3 top-3 max-w-[60%] truncate rounded bg-black/70 px-2 py-1 text-sm font-medium text-white">{camera.name}</span>
-        {active && <span className="absolute right-3 top-3 rounded bg-black/70 px-2 py-1 font-mono text-sm tabular-nums text-white">{formatTime(new Date(position))}</span>}
+        <span className="absolute left-0 top-0 max-w-[60%] truncate bg-black/75 px-2.5 py-1.5 text-sm leading-tight font-medium text-white">{camera.name}</span>
+        {active && <span className="absolute right-0 top-0 bg-black/75 px-2.5 py-1.5 text-sm font-semibold leading-tight tabular-nums text-white">{formatTime(new Date(position))}</span>}
         <div aria-live="polite" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-sm text-white/80">
           {!data ? <Spinner className="h-6 w-6" />
             : empty ? (
@@ -125,7 +125,7 @@ function DayPlayer({ camera, date, initial }: { camera: Camera; date: string; in
         </div>
       </div>
 
-      <div className="mb-4 mt-3 flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 px-3 pb-4 pt-3 lg:px-4">
         <Button icon disabled={!active && !segments.length} aria-label={status === 'playing' ? 'Pausar' : 'Reproduzir'} onClick={() => (active ? toggle() : seek(Date.parse(segments[segments.length - 1].start)))}>
           {status === 'playing' ? <Pause aria-hidden className="h-4 w-4" /> : <Play aria-hidden className="h-4 w-4" />}
         </Button>
@@ -142,8 +142,10 @@ function DayPlayer({ camera, date, initial }: { camera: Camera; date: string; in
         </div>
       </div>
 
-      <TimelineBar day={day} segments={segments} position={position} hours={Number(zoom) as 24 | 6 | 1} onSeek={seek} />
-      <p className="mt-2 text-sm text-muted-foreground">{data && !empty ? `${formatDuration(data.recorded_seconds)} gravados neste dia. Clique na faixa ou use as setas do teclado.` : '\u00a0'}</p>
+      <div className="px-3 pb-3 lg:px-4">
+        <TimelineBar day={day} segments={segments} position={position} hours={Number(zoom) as 24 | 6 | 1} onSeek={seek} />
+        <p className="mt-2 text-sm text-muted-foreground">{data && !empty ? `${formatDuration(data.recorded_seconds)} gravados neste dia. Clique na faixa ou use as setas do teclado.` : '\u00a0'}</p>
+      </div>
 
       {clipStart != null && <ClipModal camera={camera} start={clipStart} segments={segments} onClose={() => setClipStart(null)} />}
     </div>

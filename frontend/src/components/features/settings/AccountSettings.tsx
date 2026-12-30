@@ -55,7 +55,7 @@ function TwoFactor({ user }: { user: User }) {
               {/* eslint-disable-next-line @next/next/no-img-element -- imagem embutida na resposta */}
               <img src={setup.data.qr_code_url} alt="QR code para o aplicativo autenticador" width={176} height={176} className="h-44 w-44 shrink-0 rounded-md bg-white p-2" />
               <div className="min-w-0 flex-1 space-y-4">
-                <p className="text-sm">Leia o QR code com Google Authenticator, Authy ou similar. No celular, copie a chave: <code translate="no" className="select-all break-all font-mono text-primary-text">{setup.data.secret}</code></p>
+                <p className="text-sm">Leia o QR code com Google Authenticator, Authy ou similar. No celular, copie a chave: <code translate="no" className="select-all break-all tabular-nums text-primary-text">{setup.data.secret}</code></p>
                 <CodeField label="Código que apareceu no aplicativo" value={code} onChange={setCode} error={confirm.isError ? apiErrorMessage(confirm.error, 'Não foi possível confirmar.') : null} />
                 <Button type="submit" loading={confirm.isPending} disabled={code.length !== 6}>Confirmar</Button>
               </div>

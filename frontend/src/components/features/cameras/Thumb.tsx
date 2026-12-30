@@ -12,7 +12,7 @@ export function Thumb({ camera, className }: { camera: Pick<Camera, 'id' | 'stat
   const offline = camera.status === 'OFFLINE';
   const Icon = offline ? VideoOff : Video;
   return (
-    <span aria-hidden className={cn('dark flex aspect-video shrink-0 items-center justify-center overflow-hidden rounded bg-stage text-muted-foreground', className)}>
+    <span aria-hidden className={cn('dark flex aspect-video shrink-0 items-center justify-center overflow-hidden bg-stage text-muted-foreground', className)}>
       {frame
         // eslint-disable-next-line @next/next/no-img-element -- imagem gerada no próprio navegador
         ? <img src={frame.url} alt="" className={cn('h-full w-full object-cover', offline && 'opacity-50 grayscale')} />

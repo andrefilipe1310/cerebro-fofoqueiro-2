@@ -61,17 +61,17 @@ export default function CamerasPage() {
           {!groups.length ? (
             <EmptyState title="Nenhuma câmera com esses filtros" action={<Button variant="secondary" onClick={() => setParams({ q: null, status: null })}>Limpar filtros</Button>} />
           ) : groups.map((group) => (
-            <section key={group.id} className="mb-8">
-              <h2 className="mb-3 font-display text-lg font-semibold">{group.name} <span className="font-sans text-sm font-normal text-muted-foreground">{group.cameras.length}</span></h2>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] sm:gap-4">
+            <section key={group.id} className="mb-10">
+              <h2 className="mb-3 border-b-2 border-foreground pb-1.5 font-semibold">{group.name} <span className="font-sans text-sm font-normal text-muted-foreground">{group.cameras.length}</span></h2>
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] sm:gap-x-4 sm:gap-y-6">
                 {group.cameras.map((camera) => (
-                  <li key={camera.id} className="group relative overflow-hidden rounded-lg border bg-card transition-colors hover:border-input">
-                    <Thumb camera={camera} className="w-full rounded-none" />
-                    <div className="flex items-start gap-2 py-3 pl-3 pr-1 sm:pl-4 sm:pr-2">
+                  <li key={camera.id} className="group relative">
+                    <Thumb camera={camera} className="w-full" />
+                    <div className="flex items-start gap-1 pt-2">
                       <div className="min-w-0 flex-1">
                         {/* O link cobre o cartão inteiro; o menu fica por cima */}
-                        <Link href={`/cameras/${camera.id}`} className="block truncate font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary">{camera.name}</Link>
-                        <p className="mt-1 flex flex-wrap gap-x-3 text-sm"><StatusBadge status={camera.status} /><RecordingNote camera={camera} health={health.get(camera.id)} /></p>
+                        <Link href={`/cameras/${camera.id}`} className="block truncate font-semibold decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-foreground">{camera.name}</Link>
+                        <p className="flex flex-wrap gap-x-3 text-sm"><StatusBadge status={camera.status} /><RecordingNote camera={camera} health={health.get(camera.id)} /></p>
                       </div>
                       <div className="relative z-10"><CameraActions camera={camera} /></div>
                     </div>

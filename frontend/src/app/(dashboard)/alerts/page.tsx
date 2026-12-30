@@ -37,7 +37,7 @@ export default function AlertsPage() {
   const { canOperate } = usePermissions();
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="max-w-5xl">
       <PageHeader title="Alertas" description="Quando uma câmera volta ao ar, o alerta dela se resolve sozinho.">
         {filter === 'TRIGGERED' && canOperate && !!data?.totalElements && (
           <Button variant="secondary" loading={all.isPending} onClick={() => all.mutate()}>Reconhecer todos</Button>
@@ -54,9 +54,9 @@ export default function AlertsPage() {
         ) : (
           <>
             {byDay(data.content).map(([day, alerts]) => (
-              <section key={day} className="mb-6">
-                <h2 className="mb-2 text-sm font-medium text-muted-foreground first-letter:uppercase">{day}</h2>
-                <ul className="divide-y rounded-lg border bg-card">{alerts.map((alert) => <AlertRow key={alert.id} alert={alert} />)}</ul>
+              <section key={day} className="mb-9">
+                <h2 className="mb-2 font-semibold first-letter:uppercase">{day}</h2>
+                <ul className="registro">{alerts.map((alert) => <AlertRow key={alert.id} alert={alert} />)}</ul>
               </section>
             ))}
             <Pagination page={page} pages={data.totalPages} total={data.totalElements} onChange={(p) => setParams({ page: p ? String(p) : null })} />

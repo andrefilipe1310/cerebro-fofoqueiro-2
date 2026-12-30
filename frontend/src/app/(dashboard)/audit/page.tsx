@@ -85,17 +85,17 @@ export default function AuditPage() {
           <EmptyState title="Nenhum registro com estes filtros" action={<Button variant="secondary" onClick={() => setParams({ action: null, person: null, from: null, to: null, page: null })}>Limpar filtros</Button>} />
         ) : (
           <>
-            <div className="rounded-lg border bg-card text-sm">
-              <div aria-hidden className="hidden gap-x-6 border-b px-4 py-2 text-muted-foreground md:grid md:grid-cols-[11rem_1fr_1.4fr_8rem]"><span>Quando</span><span>Quem</span><span>O que fez</span><span>Endereço IP</span></div>
-            <ul className="divide-y">
+            <div className="text-sm">
+              <div aria-hidden className="hidden gap-x-6 pb-2 font-semibold md:grid md:grid-cols-[11rem_1fr_1.4fr_8rem]"><span>Quando</span><span>Quem</span><span>O que fez</span><span>Endereço IP</span></div>
+            <ul className="registro">
               {data.content.map((entry) => {
                 const [when, who, what, where, ip] = describe(entry);
                 return (
-                  <li key={entry.id} className="grid gap-x-6 gap-y-1 px-4 py-3 md:grid-cols-[11rem_1fr_1.4fr_8rem]">
-                    <time dateTime={entry.occurred_at} className="font-mono text-muted-foreground">{when}</time>
+                  <li key={entry.id} className="grid gap-x-6 gap-y-1 py-2.5 md:grid-cols-[11rem_1fr_1.4fr_8rem]">
+                    <time dateTime={entry.occurred_at} className="tabular-nums">{when}</time>
                     <span className="truncate" title={who ?? undefined}>{who}</span>
                     <span className="min-w-0 break-words">{what}{where && <span className="text-muted-foreground">: {where}</span>}</span>
-                    <span className="hidden truncate font-mono text-muted-foreground md:block" title={ip ?? undefined}>{ip}</span>
+                    <span className="hidden truncate tabular-nums text-muted-foreground md:block" title={ip ?? undefined}>{ip}</span>
                   </li>
                 );
               })}
