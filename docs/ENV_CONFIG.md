@@ -15,7 +15,7 @@ Documentos relacionados:
 | Variável | Exemplo | Obrigatória | Descrição | Serviço |
 |---|---|---|---|---|
 | `POSTGRES_HOST` | `localhost` | ⚠️ | Host do PostgreSQL | Backend |
-| `POSTGRES_PORT` | `5432` | ⚠️ | Porta do PostgreSQL | Backend |
+| `POSTGRES_PORT` | `5432` | ⚠️ | Porta do PostgreSQL. No computador, fora dos containers, é `5433` | Backend |
 | `POSTGRES_DB` | `platform` | ⚠️ | Nome do banco de dados | Backend |
 | `POSTGRES_SUPERUSER_PASSWORD` | `senha_forte_aqui` | ✅ | Senha do superusuário, usada só ao criar o banco | PostgreSQL |
 | `APP_DB_USER` | `fofoqueiro_app` | ✅ | Usuário do backend, dono de todos os schemas | Backend |
@@ -31,7 +31,7 @@ A senha criada em `infra/postgres/init/01_schemas_and_roles.sql` precisa ser igu
 | Variável | Exemplo | Obrigatória | Descrição | Serviço |
 |---|---|---|---|---|
 | `REDIS_HOST` | `localhost` | ✅ | Host do Redis | Backend |
-| `REDIS_PORT` | `6379` | ✅ | Porta do Redis | Backend |
+| `REDIS_PORT` | `6379` | ✅ | Porta do Redis. No computador, fora dos containers, é `6380` | Backend |
 | `REDIS_PASSWORD` | `redis_senha_forte` | ✅ | Senha do Redis (vazio em dev) | Backend |
 | `REDIS_DB` | `0` | ⚠️ | Número do database Redis (0-15) | Backend |
 | `REDIS_TTL_REFRESH_TOKEN_SECONDS` | `604800` | ✅ | TTL do refresh token no Redis (7 dias = 604800s) | Backend |
