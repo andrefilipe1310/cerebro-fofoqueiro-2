@@ -34,7 +34,7 @@ Plataforma SaaS de videomonitoramento multi-tenant. Permite que revendedores (in
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                       CAMADA FRONTEND                           │
-│           Browser — Next.js 14 + TypeScript + Tailwind          │
+│           Browser — Next.js 15 + TypeScript + Tailwind          │
 │    Mosaico WebRTC │ Timeline HLS │ Mapa Leaflet │ Admin CRUD    │
 └────────────────────────────┬────────────────────────────────────┘
                              │ REST + WebSocket (STOMP)

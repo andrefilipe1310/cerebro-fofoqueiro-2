@@ -200,7 +200,7 @@ docker compose logs -f mediamtx
 
 | Tecnologia | Documentação |
 |---|---|
-| Next.js 14 App Router | https://nextjs.org/docs/app |
+| Next.js 15 App Router | https://nextjs.org/docs/app |
 | Shadcn/ui | https://ui.shadcn.com |
 | TanStack Query | https://tanstack.com/query/latest |
 | Zustand | https://zustand-demo.pmnd.rs |

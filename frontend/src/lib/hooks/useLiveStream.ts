@@ -134,7 +134,7 @@ function frozen(video: HTMLVideoElement, cleanups: Cleanup[]): Promise<void> {
 }
 
 /** @param attempt muda quando a pessoa pede para tentar de novo agora */
-export function useLiveStream(videoRef: RefObject<HTMLVideoElement>, cameraId: string, attempt = 0): LiveState {
+export function useLiveStream(videoRef: RefObject<HTMLVideoElement | null>, cameraId: string, attempt = 0): LiveState {
   const [state, setState] = useState<LiveState>({ status: 'connecting' });
 
   useEffect(() => {

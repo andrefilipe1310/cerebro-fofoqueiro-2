@@ -1,6 +1,6 @@
 // @path frontend/next.config.js
 // @owner frontend
-// @responsibility Configuração do Next.js 14 App Router
+// @responsibility Configuração do Next.js 15 App Router
 // @see docs/TECH_STACK.md#frontend
 
 /** @type {import('next').NextConfig} */
@@ -11,18 +11,8 @@ const nextConfig = {
   async redirects() {
     return [{ source: '/', destination: '/mosaic', permanent: false }];
   },
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**.r2.dev',  // Cloudflare R2 para thumbnails
-      },
-      {
-        protocol: 'http',
-        hostname: 'localhost',  // storage local em dev
-      },
-    ],
-  },
+  // Ninguém usa next/image aqui: desligado, o endereço /_next/image responde 404 e deixa de ser alvo
+  images: { unoptimized: true },
 };
 
 module.exports = nextConfig;
