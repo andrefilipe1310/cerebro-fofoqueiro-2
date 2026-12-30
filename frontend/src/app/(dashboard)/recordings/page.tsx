@@ -129,8 +129,8 @@ function DayPlayer({ camera, date, initial }: { camera: Camera; date: string; in
         <Button icon disabled={!active && !segments.length} aria-label={status === 'playing' ? 'Pausar' : 'Reproduzir'} onClick={() => (active ? toggle() : seek(Date.parse(segments[segments.length - 1].start)))}>
           {status === 'playing' ? <Pause aria-hidden className="h-4 w-4" /> : <Play aria-hidden className="h-4 w-4" />}
         </Button>
-        <Button variant="secondary" disabled={!active} onClick={() => active && seek(position - 10_000)} aria-label="Voltar 10 segundos"><RotateCcw aria-hidden className="h-4 w-4" /> 10 s</Button>
-        <Button variant="secondary" disabled={!active} onClick={() => active && seek(position + 10_000)} aria-label="Avançar 10 segundos"><RotateCw aria-hidden className="h-4 w-4" /> 10 s</Button>
+        <Button variant="secondary" disabled={!active} onClick={() => active && seek(position - 10_000)}><RotateCcw aria-hidden className="h-4 w-4" /><span><span className="sr-only">Voltar </span>10 s</span></Button>
+        <Button variant="secondary" disabled={!active} onClick={() => active && seek(position + 10_000)}><RotateCw aria-hidden className="h-4 w-4" /><span><span className="sr-only">Avançar </span>10 s</span></Button>
         <Segmented label="Velocidade" options={RATES.map((r) => ({ value: String(r), label: `${r}×` }))} value={String(rate)} onChange={(r) => setRate(Number(r))} />
         <div className="flex flex-wrap gap-2 sm:ml-auto">
           <Segmented label="Zoom da linha do tempo" options={ZOOMS} value={zoom} onChange={setZoom} />

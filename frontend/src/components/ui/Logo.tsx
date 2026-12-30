@@ -7,7 +7,7 @@ export function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={cn('h-7 w-7 shrink-0', className)}>
       <path className="fill-primary" d="M8 3h16a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H14l-7 5v-5.1A6 6 0 0 1 2 19V9a6 6 0 0 1 6-6Z" />
-      <circle cx="16" cy="14" r="6.5" className="fill-white dark:fill-bar" />
+      <circle cx="16" cy="14" r="6.5" className="fill-primary-foreground" />
       <circle cx="16" cy="14" r="2.6" className="fill-primary" />
     </svg>
   );
